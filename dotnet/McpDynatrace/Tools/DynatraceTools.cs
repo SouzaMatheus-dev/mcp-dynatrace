@@ -71,6 +71,124 @@ public sealed class DynatraceTools
         });
     }
 
+    [McpServerTool(Name = "get_problem_details"), Description("Obtém detalhes de um problema Davis pelo ID (P-123 ou problemId).")]
+    public Task<string> GetProblemDetails(string problemId) =>
+        _client.EnvGetAsync($"/api/v2/problems/{Uri.EscapeDataString(problemId)}");
+
+    [McpServerTool(Name = "get_entity_by_id"), Description("Obtém uma entidade Smartscape/Environment pelo ID (SERVICE-xxx, HOST-xxx).")]
+    public Task<string> GetEntityById(string entityId) =>
+        _client.EnvGetAsync($"/api/v2/entities/{Uri.EscapeDataString(entityId)}");
+
+    [McpServerTool(Name = "search_documents"), Description("Busca dashboards e notebooks da Platform pelo título.")]
+    public Task<string> SearchDocuments(string? query = null, int? pageSize = 20)
+    {
+        _client.EnsurePlatform("search_documents");
+        var filter = string.IsNullOrWhiteSpace(query) ? null : $"contains(name,'{Escape(query)}')";
+        return _client.PlatformGetAsync("/platform/document/v1/documents", new Dictionary<string, string?>
+        {
+            ["filter"] = filter,
+            ["page-size"] = (pageSize ?? 20).ToString(),
+        });
+    }
+
+    [McpServerTool(Name = "fetch_logs"), Description("Atalho DQL: busca logs no Grail sem escrever a consulta.")]
+    public Task<string> FetchLogs(string? query = null, string? from = "-2h", int? limit = 50)
+    {
+        _client.EnsurePlatform("fetch_logs");
+        var filter = string.IsNullOrWhiteSpace(query) ? "" : $"""| filter contains(content, "{Escape(query)}")""";
+        var dql = $"""
+            fetch logs, from:now(){from}
+            {filter}
+            | sort timestamp desc
+            | limit {limit ?? 50}
+            """;
+        return ExecuteDql(dql);
+    }
+
+    [McpServerTool(Name = "fetch_metrics"), Description("Consulta métrica (Grail timeseries no SaaS, Metrics API v2 no Classic).")]
+    public Task<string> FetchMetrics(string metric, string? from = "now-2h", string? entitySelector = null)
+    {
+        if (_client.Config.IsPlatform)
+        {
+            var dql = $"""
+                timeseries avg({metric}), from:{from}
+                """;
+            return ExecuteDql(dql);
+        }
+
+        return _client.EnvGetAsync("/api/v2/metrics/query", new Dictionary<string, string?>
+        {
+            ["metricSelector"] = metric,
+            ["from"] = from,
+            ["entitySelector"] = entitySelector,
+        });
+    }
+
+    [McpServerTool(Name = "extract_log_patterns"), Description("Agrupa linhas de log parecidas (count por content) a partir de um DQL ou dos logs recentes.")]
+    public Task<string> ExtractLogPatterns(string? dql = null, string? from = "-2h", int? limit = 50)
+    {
+        _client.EnsurePlatform("extract_log_patterns");
+        var summarize = "| summarize count = count(), by:{content}";
+        var query = string.IsNullOrWhiteSpace(dql)
+            ? $"""
+                fetch logs, from:now(){from}
+                | filter isNotNull(content)
+                {summarize}
+                | sort count desc
+                | limit {limit ?? 50}
+                """
+            : $"""
+                {dql}
+                {summarize}
+                | sort count desc
+                | limit {limit ?? 50}
+                """;
+        return ExecuteDql(query);
+    }
+
+    [McpServerTool(Name = "investigate_problem"), Description("Abre um problema: detalhes + entidades afetadas + logs recentes (SaaS).")]
+    public async Task<string> InvestigateProblem(string problemId, string? from = "-2h", int? logLimit = 40)
+    {
+        var details = await GetProblemDetails(problemId);
+        object? logs = null;
+        string? logsError = null;
+        var entityIds = new List<string>();
+        using (var doc = JsonDocument.Parse(details))
+        {
+            CollectEntityIds(doc.RootElement, entityIds);
+        }
+
+        if (_client.Config.IsPlatform)
+        {
+            try
+            {
+                var filter = entityIds.Count == 0
+                    ? $"""| filter contains(content, "{Escape(problemId)}")"""
+                    : "| filter " + string.Join(" or ", entityIds.Take(5).Select(id => $"""matchesValue(dt.entity.service, "{Escape(id)}") or matchesPhrase(content, "{Escape(id)}")"""));
+                var dql = $"""
+                    fetch logs, from:now(){from}
+                    {filter}
+                    | sort timestamp desc
+                    | limit {logLimit ?? 40}
+                    """;
+                logs = JsonSerializer.Deserialize<object>(await ExecuteDql(dql));
+            }
+            catch (Exception ex)
+            {
+                logsError = ex.Message;
+            }
+        }
+
+        return JsonUtil.Serialize(new
+        {
+            problemId,
+            entityIds,
+            problem = JsonSerializer.Deserialize<object>(details),
+            logs,
+            logsError,
+        });
+    }
+
     [McpServerTool(Name = "list_problems"), Description("Lista problemas Davis (Environment API v2).")]
     public Task<string> ListProblems(string? from = "now-24h", string? to = "now", int? pageSize = 20, string? problemSelector = null) =>
         _client.EnvGetAsync("/api/v2/problems", new Dictionary<string, string?>
@@ -338,6 +456,42 @@ public sealed class DynatraceTools
         }
 
         return result.GetRawText();
+    }
+
+    private static void CollectEntityIds(JsonElement root, List<string> ids)
+    {
+        foreach (var name in new[] { "affectedEntities", "impactedEntities", "affectedEntityIds" })
+        {
+            if (!root.TryGetProperty(name, out var arr) || arr.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var item in arr.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String)
+                {
+                    var value = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        ids.Add(value);
+                    }
+
+                    continue;
+                }
+
+                if (item.TryGetProperty("entityId", out var entityId))
+                {
+                    var id = entityId.ValueKind == JsonValueKind.Object && entityId.TryGetProperty("id", out var inner)
+                        ? inner.GetString()
+                        : entityId.GetString();
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        ids.Add(id);
+                    }
+                }
+            }
+        }
     }
 
     private static List<string> SplitEmails(string? value) =>

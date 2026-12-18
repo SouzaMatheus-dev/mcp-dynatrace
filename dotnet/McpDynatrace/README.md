@@ -20,6 +20,6 @@ dotnet tool install --global McpDynatrace
 }
 ```
 
-18 ferramentas + visualizador DQL. Mutações desligadas por padrão.
+25 ferramentas + visualizador DQL. Mutações desligadas por padrão.
 
 Repositório: https://github.com/SouzaMatheus-dev/mcp-dynatrace

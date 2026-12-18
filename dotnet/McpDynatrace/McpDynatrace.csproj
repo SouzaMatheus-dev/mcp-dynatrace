@@ -12,7 +12,7 @@
     <Version>0.1.0</Version>
     <Authors>matneves</Authors>
     <Company>SouzaMatheus-dev</Company>
-    <Description>Servidor MCP corporativo para Dynatrace SaaS Platform/Grail e Managed/Classic com SSO OAuth PKCE. 18 ferramentas e visualizador DQL.</Description>
+    <Description>Servidor MCP corporativo para Dynatrace SaaS Platform/Grail e Managed/Classic com SSO OAuth PKCE. 25 ferramentas e visualizador DQL.</Description>
     <PackageTags>mcp;dynatrace;grail;dql;oauth;sso;nuget;dnx;cursor;gemini</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/SouzaMatheus-dev/mcp-dynatrace</PackageProjectUrl>

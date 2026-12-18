@@ -8,10 +8,10 @@ namespace McpDynatrace.Tests;
 public sealed class ToolCatalogTests
 {
     [Fact]
-    public void Manifest_has_exactly_18_tools()
+    public void Manifest_has_exactly_25_tools()
     {
-        Assert.Equal(18, ToolCatalog.All.Count);
-        Assert.Equal(18, ToolCatalog.Names.Distinct().Count());
+        Assert.Equal(25, ToolCatalog.All.Count);
+        Assert.Equal(25, ToolCatalog.Names.Distinct().Count());
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public sealed class ToolCatalogTests
 
         var missing = ToolCatalog.Names.Where(n => !names.Contains(n)).ToArray();
         Assert.True(missing.Length == 0, "Ferramentas sem implementação: " + string.Join(", ", missing));
-        Assert.Equal(18, names.Count);
+        Assert.Equal(25, names.Count);
     }
 
     [Fact]

@@ -1,14 +1,18 @@
-# Ferramentas (18) + resource
+# Ferramentas (25) + resource
 
 ## Observabilidade
 
-`list_problems`, `list_vulnerabilities`, `get_kubernetes_events`, `find_entity_by_name`, `get_environment_info`
+`list_problems`, `get_problem_details`, `investigate_problem`, `list_vulnerabilities`, `get_kubernetes_events`, `find_entity_by_name`, `get_entity_by_id`, `get_environment_info`
 
 ## Grail / DQL (SaaS)
 
-`verify_dql`, `execute_dql`, `generate_dql_from_natural_language`, `explain_dql_in_natural_language`, `list_exceptions`, `reset_grail_budget`
+`verify_dql`, `execute_dql`, `generate_dql_from_natural_language`, `explain_dql_in_natural_language`, `list_exceptions`, `fetch_logs`, `fetch_metrics`, `extract_log_patterns`, `reset_grail_budget`
 
 Resource: `ui://execute-dql/execute-dql.html` (DQL Results Viewer)
+
+## Documentos (SaaS)
+
+`search_documents`
 
 ## Inteligência (SaaS)
 

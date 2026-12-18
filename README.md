@@ -9,7 +9,7 @@ Servidor MCP corporativo para **Dynatrace SaaS Platform/Grail** e **Managed/Clas
 
 - SaaS: SSO OAuth Authorization Code + PKCE (navegador)
 - Managed/Classic: `DT_API_TOKEN` (a API Classic não oferece OAuth delegado)
-- **18 ferramentas** + resource `ui://execute-dql/execute-dql.html`
+- **25 ferramentas** + resource `ui://execute-dql/execute-dql.html`
 - Mutações desligadas por padrão
 - Orçamento Grail por sessão (`DT_GRAIL_QUERY_BUDGET_GB`)
 
@@ -77,7 +77,7 @@ Ferramentas Grail/DQL/Copilot/notebooks/Slack/e-mail retornam *não suportado* n
 
 ## Garantia local (sem SSO e sem tenant)
 
-A suíte dispara as **18 ferramentas** e carrega o resource `ui://execute-dql/execute-dql.html` contra HTTP simulado. Não abre navegador e não fala com o Grail.
+A suíte dispara as **25 ferramentas** e carrega o resource `ui://execute-dql/execute-dql.html` contra HTTP simulado. Não abre navegador e não fala com o Grail.
 
 ```powershell
 .\scripts\test-local.ps1
