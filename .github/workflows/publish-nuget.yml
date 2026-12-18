@@ -18,7 +18,10 @@ jobs:
         with:
           dotnet-version: '9.0.x'
       - name: Pack
-        run: dotnet pack dotnet/McpDynatrace/McpDynatrace.csproj -c Release -o dotnet/nupkg
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          dotnet pack dotnet/McpDynatrace/McpDynatrace.csproj -c Release -o dotnet/nupkg /p:Version=$version
       - name: NuGet login (Trusted Publisher)
         uses: NuGet/login@v1
         id: login
