@@ -1,5 +1,7 @@
 # Instalação
 
+Passo a passo completo (incluindo instruções para o modelo configurar sozinho): [README da raiz](../README.md).
+
 ```powershell
 dotnet tool install --global McpDynatrace
 ```

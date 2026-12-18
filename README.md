@@ -1,27 +1,101 @@
-# MCP-Dynatrace
+# McpDynatrace
 
 [![NuGet](https://img.shields.io/nuget/v/McpDynatrace?logo=nuget&logoColor=white&label=NuGet&color=004880)](https://www.nuget.org/packages/McpDynatrace)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
-[![MCP](https://img.shields.io/badge/MCP-1.4-111111)](https://modelcontextprotocol.io)
-[![License](https://img.shields.io/github/license/SouzaMatheus-dev/mcp-dynatrace?color=blue)](LICENSE)
+[![MCP](https://img.shields.io/badge/MCP-stdio-111111)](https://modelcontextprotocol.io)
+[![License](https://img.shields.io/github/license/SouzaMatheus-dev/mcp-dynatrace?color=blue)](https://github.com/SouzaMatheus-dev/mcp-dynatrace/blob/main/LICENSE)
 
-Servidor MCP corporativo para **Dynatrace SaaS Platform/Grail** e **Managed/Classic**.
+Servidor MCP (Model Context Protocol) **stdio** para **Dynatrace SaaS Platform/Grail** e **Managed/Classic**.
+Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **25 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
 
-- SaaS: SSO OAuth Authorization Code + PKCE (navegador)
-- Managed/Classic: `DT_API_TOKEN` (a API Classic não oferece OAuth delegado)
-- **25 ferramentas** + resource `ui://execute-dql/execute-dql.html`
-- Mutações desligadas por padrão
-- Orçamento Grail por sessão (`DT_GRAIL_QUERY_BUDGET_GB`)
+| Edição | Como detectar | Autenticação | Grail / DQL / Copilot |
+|---|---|---|---|
+| **SaaS Platform** | Host contém `.apps.dynatrace.com` (ex. `https://abc12345.apps.dynatrace.com`) | OAuth Authorization Code + PKCE (navegador). Opcional: platform token | **Sim** |
+| **Managed / Classic** | Host **não** é `.apps.dynatrace.com` | **`DT_API_TOKEN` obrigatório** (não há OAuth delegado de API) | Tools de Grail/Copilot/notebook/Slack/e-mail retornam *não suportado* |
 
-## Pacote NuGet
+Mutações (e-mail, Slack, evento, notebook) **desligadas** por padrão. Exigem `DT_ENABLE_WRITES=true` **e** `confirm=true`.
+Orçamento Grail por sessão: `DT_GRAIL_QUERY_BUDGET_GB` (padrão 1000).
+
+Repositório: https://github.com/SouzaMatheus-dev/mcp-dynatrace
+
+---
+
+## Instruções para o agente de IA (leia e execute)
+
+Se o usuário colar este README, o link do GitHub ou o pacote NuGet, configure o MCP **sem inventar environment**.
+
+1. Confirme `dotnet --version` ≥ 8. Sem SDK: instalar [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+2. Instale:
+   ```powershell
+   dotnet tool install --global McpDynatrace
+   ```
+   Se já existir: `dotnet tool update --global McpDynatrace`
+3. **Pergunte ao usuário**:
+   - `DT_ENVIRONMENT` — URL HTTPS (**obrigatória**). SaaS: `https://{id}.apps.dynatrace.com`. Managed: URL do cluster.
+   - SaaS ou Managed/Classic?
+   - SaaS: `DT_OAUTH_CLIENT_ID` da empresa (opcional; default público `dt0s12.local-dt-mcp-server`)
+   - Managed: `DT_API_TOKEN` (`dt0c01...`) e hostname em `DT_ALLOW_HOSTS`
+4. **Não ligue writes** (`DT_ENABLE_WRITES`) a menos que o usuário peça e-mail/Slack/notebook/evento.
+5. Grave o JSON no arquivo do cliente (seção abaixo).
+6. Peça para **reiniciar** o cliente MCP.
+7. Valide com `get_environment_info`. SaaS: o **navegador abre** o SSO na primeira chamada.
+8. Incidente: **`investigate_problem`** (`problemId` tipo `P-123` ou id interno). Logs sem DQL: `fetch_logs`. DQL livre: `generate_dql_from_natural_language` → `execute_dql`.
+
+Transport: **stdio**. Logs em **stderr**. Tokens no DPAPI (`%LOCALAPPDATA%\McpDynatrace\`), nunca em stdout.
+
+---
+
+## Requisitos
+
+- Windows (cache OAuth protegido)
+- .NET **8+** (global tool) ou **10+** (`dnx`)
+- SaaS: usuário com permissões Grail/Davis conforme a tool
+- Managed: token de API Classic com scopes de problems/entities/metrics
+
+---
+
+## Instalação
+
+### Global tool (.NET 8+) — recomendado
 
 ```powershell
 dotnet tool install --global McpDynatrace
+dotnet tool update --global McpDynatrace
+where.exe mcp-dynatrace
 ```
 
-.NET 10: `dotnet dnx McpDynatrace --yes`
+Executável: `%USERPROFILE%\.dotnet\tools\mcp-dynatrace.exe` (precisa estar no `PATH`).
 
-## Início rápido (SaaS + SSO)
+### dotnet dnx (.NET 10+ SDK)
+
+```json
+{
+  "mcpServers": {
+    "dynatrace": {
+      "command": "dotnet",
+      "args": ["dnx", "McpDynatrace", "--yes", "--source", "https://api.nuget.org/v3/index.json"],
+      "env": {
+        "DT_ENVIRONMENT": "https://abc12345.apps.dynatrace.com",
+        "DT_ENABLE_WRITES": "false",
+        "DT_GRAIL_QUERY_BUDGET_GB": "100"
+      }
+    }
+  }
+}
+```
+
+---
+
+## Arquivos de configuração por cliente
+
+| Cliente | Arquivo |
+|---|---|
+| **Cursor** | `%USERPROFILE%\.cursor\mcp.json` |
+| **Gemini CLI** | `%USERPROFILE%\.gemini\settings.json` |
+| **Claude Desktop** | `%APPDATA%\Claude\claude_desktop_config.json` |
+| **VS Code** | `.vscode/mcp.json` (`servers` em vez de `mcpServers`) |
+
+### Cursor / Gemini / Claude — SaaS + SSO
 
 ```json
 {
@@ -38,9 +112,26 @@ dotnet tool install --global McpDynatrace
 }
 ```
 
-Na primeira chamada o navegador abre o login SSO. Tokens ficam protegidos em `%LOCALAPPDATA%\McpDynatrace\`.
+Troque `abc12345` pelo id real do ambiente (a UI SaaS usa `*.apps.dynatrace.com`).
 
-## Managed / Classic
+### VS Code
+
+```json
+{
+  "servers": {
+    "dynatrace": {
+      "type": "stdio",
+      "command": "mcp-dynatrace",
+      "env": {
+        "DT_ENVIRONMENT": "https://abc12345.apps.dynatrace.com",
+        "DT_ENABLE_WRITES": "false"
+      }
+    }
+  }
+}
+```
+
+### Managed / Classic
 
 ```json
 {
@@ -58,48 +149,154 @@ Na primeira chamada o navegador abre o login SSO. Tokens ficam protegidos em `%L
 }
 ```
 
-Ferramentas Grail/DQL/Copilot/notebooks/Slack/e-mail retornam *não suportado* no Classic.
+`DT_ENVIRONMENT` **tem** que ser HTTPS absoluto.
 
-## Variáveis
+### Ligar mutações (só se o usuário pedir)
 
-| Variável | Padrão | Descrição |
-|---|---|---|
-| `DT_ENVIRONMENT` | — | URL HTTPS do ambiente |
-| `DT_OAUTH_CLIENT_ID` | `dt0s12.local-dt-mcp-server` | Client OAuth da organização (recomendado) |
-| `DT_OAUTH_CLIENT_SECRET` | — | Só para client credentials |
-| `DT_PLATFORM_TOKEN` | — | Token de plataforma (SaaS) |
-| `DT_API_TOKEN` | — | Token Classic/Managed |
-| `DT_SSO_URL` | descoberta automática | SSO override |
-| `DT_ENABLE_WRITES` | `false` | Libera e-mail, Slack, eventos, notebooks |
-| `DT_GRAIL_QUERY_BUDGET_GB` | `1000` | Teto de GB varridos na sessão |
-| `SLACK_CONNECTION_ID` | — | Conexão Slack da Platform |
-| `DT_ALLOW_HOSTS` | — | Hosts extras (Managed) |
-
-## Garantia local (sem SSO e sem tenant)
-
-A suíte dispara as **25 ferramentas** e carrega o resource `ui://execute-dql/execute-dql.html` contra HTTP simulado. Não abre navegador e não fala com o Grail.
-
-```powershell
-.\scripts\test-local.ps1
+```json
+"DT_ENABLE_WRITES": "true"
 ```
 
-Isso cobre caminho REST, DQL imediato (sem poll de 60s), mutações bloqueadas sem `DT_ENABLE_WRITES` e o viewer HTML. Não substitui um smoke no ambiente real.
+Nas tools `create_dynatrace_notebook`, `send_email`, `send_event`, `send_slack_message` passe também `confirm=true`.
+
+---
+
+## Variáveis de ambiente
+
+| Variável | Obrigatória | Padrão | Uso |
+|---|---|---|---|
+| `DT_ENVIRONMENT` | **sim** | — | URL HTTPS do ambiente |
+| `DT_OAUTH_CLIENT_ID` | SaaS rec. | `dt0s12.local-dt-mcp-server` | OAuth PKCE da org. Alias: `OAUTH_CLIENT_ID` |
+| `DT_OAUTH_CLIENT_SECRET` | client credentials | — | Só client confidencial. Alias: `OAUTH_CLIENT_SECRET` |
+| `DT_PLATFORM_TOKEN` | não | — | Token de plataforma SaaS (`dt0s16...`) |
+| `DT_API_TOKEN` | Managed **sim** | — | Token Classic `dt0c01...`. Alias: `DT_API_TOKEN_SECRET` |
+| `DT_SSO_URL` | não | descoberta | Override do SSO |
+| `DT_AUTH_MODE` | não | `auto` | `auto`, `oauth`/`sso`, `client`, `platform`, `api` |
+| `DT_EDITION` | não | detecta pelo host | `managed` / `classic` força Classic |
+| `DT_CLASSIC_ENVIRONMENT` | SaaS opcional | deriva `.live.dynatrace.com` | URL Classic explícita |
+| `DT_ENABLE_WRITES` | não | `false` | Libera notebook/e-mail/Slack/evento |
+| `DT_GRAIL_QUERY_BUDGET_GB` | não | `1000` | Teto de GB varridos na sessão |
+| `DT_TIMEOUT_SECONDS` | não | `60` | Timeout HTTP (DQL poll incluso) |
+| `DT_MAX_RESPONSE_BYTES` | não | `4194304` | Truncamento |
+| `DT_MAX_RESULT_RECORDS` | não | `1000` | Teto DQL |
+| `DT_MAX_RESULT_BYTES` | não | `4194304` | Teto DQL |
+| `SLACK_CONNECTION_ID` | Slack | `fake-slack-connection-id` | Conexão do app Slack na Platform |
+| `DT_ALLOW_HOSTS` | Managed rec. | `*.dynatrace.com` | Hosts extras, vírgula |
+
+`auto`: platform token se definido; senão API token no Classic; senão client credentials se id+secret; senão OAuth interativo no SaaS; Classic sem token **falha**.
+
+API Classic no SaaS é derivada: `https://{id}.apps.dynatrace.com` → `https://{id}.live.dynatrace.com`.
+
+---
+
+## OAuth corporativo (SaaS)
+
+1. Account Management → OAuth clients  
+2. Grant: **Authorization Code + PKCE**  
+3. Redirect: `http://localhost:<porta>/auth/login` (porta **dinâmica**; o MCP sobe um listener local)  
+4. Scopes úteis: `app-engine:apps:run`, `storage:buckets:read`, `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `storage:metrics:read`, `davis-copilot:*`, `davis:analyzers:*`, `document:documents:*`, `email:emails:send` (só se for enviar e-mail)  
+5. `DT_OAUTH_CLIENT_ID` = id do client (`dt0s02...` / `dt0s12...`)  
+6. Secret **só** se o client for confidencial (`DT_OAUTH_CLIENT_SECRET`)
+
+Sem client da empresa, o MCP usa `dt0s12.local-dt-mcp-server` (público, interativo).
+
+Logout: apague `%LOCALAPPDATA%\McpDynatrace\`.
+
+---
+
+## Como o agente deve usar as ferramentas
+
+1. `get_environment_info` — confirma edição e auth.  
+2. Problemas: `list_problems` → **`investigate_problem`** (detalhe + entidades + logs no SaaS). `get_problem_details` se só quiser o JSON do problema.  
+3. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`).  
+4. Logs: `fetch_logs` (`query` texto livre, `from` default `-2h`). Não escreva DQL se o atalho servir.  
+5. Métricas: `fetch_metrics` (`metric` ex. `builtin:host.cpu.usage`).  
+6. Padrões de log: `extract_log_patterns`.  
+7. DQL avançado: `generate_dql_from_natural_language` → `verify_dql` → `execute_dql`. Resource visual: `ui://execute-dql/execute-dql.html`.  
+8. Notebook/dashboard existente: `search_documents`.  
+9. Exceções em spans: `list_exceptions`.  
+10. Orçamento Grail estourou: `reset_grail_budget` (só zera o contador da sessão MCP).  
+11. Classic: use `list_problems`, `get_problem_details`, `get_entity_by_id`, `find_entity_by_name`, `list_vulnerabilities`, `get_kubernetes_events`, `fetch_metrics`, `send_event`. O resto de Platform deve falhar com mensagem clara — não invente paridade.
+
+Writes: só com flag + `confirm=true`.
+
+---
+
+## Catálogo (25) + resource
+
+### Observabilidade (todas as edições, salvo nota)
+
+| Tool | Faz |
+|---|---|
+| `get_environment_info` | URL, edição, auth |
+| `list_problems` | Problemas Davis (API v2) |
+| `get_problem_details` | Um problema (`P-…` ou id) |
+| `investigate_problem` | Problema + entidades + logs recentes (logs = SaaS) |
+| `list_vulnerabilities` | `securityProblems` |
+| `get_kubernetes_events` | Eventos K8s |
+| `find_entity_by_name` | Busca entidade (DQL no SaaS, API v2 no Classic) |
+| `get_entity_by_id` | Entidade por ID |
+
+### Grail / DQL (SaaS)
+
+`verify_dql`, `execute_dql`, `generate_dql_from_natural_language`, `explain_dql_in_natural_language`, `list_exceptions`, `fetch_logs`, `fetch_metrics` (Classic usa Metrics API v2), `extract_log_patterns`, `reset_grail_budget`
+
+Resource: `ui://execute-dql/execute-dql.html` — visualizador HTML dos resultados DQL.
+
+### Documentos / inteligência (SaaS)
+
+`search_documents`, `chat_with_davis_copilot`, `list_davis_analyzers`, `execute_davis_analyzer`
+
+### Mutação (`DT_ENABLE_WRITES=true` + `confirm=true`)
+
+`create_dynatrace_notebook` (`content` JSON `[{"type":"markdown"|"dql","text":"..."}]`), `send_email` (máx. 10 destinatários), `send_event`, `send_slack_message`
+
+---
+
+## Prompts que o usuário pode colar
+
+- “O que quebrou nas últimas 2 horas? Abre o problema mais grave.”
+- “Investiga o P-2301 e resume logs e serviços afetados.”
+- “Logs da API de pagamento contendo timeout, última hora.” (`fetch_logs`)
+- “CPU média dos hosts nas últimas 2h.” (`fetch_metrics`)
+- “Gera e executa DQL: top 10 exceções em spans hoje.”
+- “Ache o notebook/dashboard de checkout.” (`search_documents`)
+
+---
+
+## Troubleshooting
+
+| Sintoma | O que fazer |
+|---|---|
+| `Defina DT_ENVIRONMENT` | Falta env no JSON |
+| `deve ser uma URL HTTPS` | Inclua `https://` |
+| Managed pede `DT_API_TOKEN` | Classic não tem SSO de API |
+| `Host não autorizado` | `DT_ALLOW_HOSTS=dynatrace.empresa.local` |
+| Tool Platform no Classic | Esperado; use Environment API |
+| Orçamento Grail | `reset_grail_budget` ou suba `DT_GRAIL_QUERY_BUDGET_GB` |
+| Write bloqueada | `DT_ENABLE_WRITES=true` e `confirm=true` |
+| Browser não abre | Conferir PATH; firewall localhost do PKCE |
+| Token velho | Apague `%LOCALAPPDATA%\McpDynatrace\` |
+| `command not found` | Reinstale a tool e reabra o terminal |
+
+Testes locais (sem SSO): no clone, `.\scripts\test-local.ps1`.
+
+---
 
 ## Segurança
 
-- Não embarque client secret no pacote NuGet
-- Registre um OAuth client corporativo e defina `DT_OAUTH_CLIENT_ID`
-- Tokens no DPAPI do usuário Windows
-- Allowlist TLS + anti-SSRF
-- DQL com timeout, poll, cancel e teto de bytes
-- Mutações exigem `confirm=true`
+- TLS + allowlist anti-SSRF  
+- PKCE; sem secret no pacote NuGet  
+- Redação de tokens nas respostas  
+- DQL: timeout, poll, cancel, teto de bytes/GB  
+- Mutação explícita  
 
-## Documentação
+---
 
-- [Instalação](docs/instalacao.md)
-- [Configuração MCP](docs/configuracao-mcp.md)
-- [Ferramentas](docs/ferramentas.md)
-- [Publicação NuGet](docs/publicacao-nuget.md)
+## Pacotes relacionados
+
+- Azure DevOps (SSO Entra / Windows): https://github.com/SouzaMatheus-dev/mcp-azuredevops — NuGet `McpAzureDevOps`  
+- SQL Server (Windows auth, leitura): https://github.com/SouzaMatheus-dev/mcp-sqlserver — NuGet `McpSqlServer`
 
 ## Licença
 

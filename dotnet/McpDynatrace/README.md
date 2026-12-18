@@ -1,25 +1,7 @@
 # McpDynatrace
 
-Servidor MCP corporativo para Dynatrace com SSO OAuth PKCE (SaaS) e API token (Managed/Classic).
+O README publicado no GitHub e no NuGet é o da **raiz do repositório**:
 
-```powershell
-dotnet tool install --global McpDynatrace
-```
+https://github.com/SouzaMatheus-dev/mcp-dynatrace#readme
 
-```json
-{
-  "mcpServers": {
-    "dynatrace": {
-      "command": "mcp-dynatrace",
-      "env": {
-        "DT_ENVIRONMENT": "https://abc12345.apps.dynatrace.com",
-        "DT_ENABLE_WRITES": "false"
-      }
-    }
-  }
-}
-```
-
-25 ferramentas + visualizador DQL. Mutações desligadas por padrão.
-
-Repositório: https://github.com/SouzaMatheus-dev/mcp-dynatrace
+Esse arquivo é empacotado como `PackageReadmeFile`. Não duplique conteúdo aqui.

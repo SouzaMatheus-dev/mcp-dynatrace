@@ -1,5 +1,7 @@
 # Ferramentas (25) + resource
 
+Catálogo com contexto de uso para o modelo: [README da raiz](../README.md).
+
 ## Observabilidade
 
 `list_problems`, `get_problem_details`, `investigate_problem`, `list_vulnerabilities`, `get_kubernetes_events`, `find_entity_by_name`, `get_entity_by_id`, `get_environment_info`
