@@ -6,13 +6,18 @@ namespace McpDynatrace.Tests;
 internal sealed class StubHandler : HttpMessageHandler
 {
     public HttpRequestMessage? LastRequest { get; private set; }
+
     public string Response { get; set; } = """{"ok":true}""";
+
     public int Calls { get; private set; }
+
+    public List<(string Method, string Url)> Requests { get; } = [];
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls++;
         LastRequest = request;
+        Requests.Add((request.Method.Method, request.RequestUri?.ToString() ?? string.Empty));
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(Response, Encoding.UTF8, "application/json"),

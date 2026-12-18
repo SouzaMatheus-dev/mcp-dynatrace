@@ -75,6 +75,16 @@ Ferramentas Grail/DQL/Copilot/notebooks/Slack/e-mail retornam *não suportado* n
 | `SLACK_CONNECTION_ID` | — | Conexão Slack da Platform |
 | `DT_ALLOW_HOSTS` | — | Hosts extras (Managed) |
 
+## Garantia local (sem SSO e sem tenant)
+
+A suíte dispara as **18 ferramentas** e carrega o resource `ui://execute-dql/execute-dql.html` contra HTTP simulado. Não abre navegador e não fala com o Grail.
+
+```powershell
+.\scripts\test-local.ps1
+```
+
+Isso cobre caminho REST, DQL imediato (sem poll de 60s), mutações bloqueadas sem `DT_ENABLE_WRITES` e o viewer HTML. Não substitui um smoke no ambiente real.
+
 ## Segurança
 
 - Não embarque client secret no pacote NuGet
