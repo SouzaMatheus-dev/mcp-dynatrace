@@ -1,0 +1,19 @@
+# Ferramentas (18) + resource
+
+## Observabilidade
+
+`list_problems`, `list_vulnerabilities`, `get_kubernetes_events`, `find_entity_by_name`, `get_environment_info`
+
+## Grail / DQL (SaaS)
+
+`verify_dql`, `execute_dql`, `generate_dql_from_natural_language`, `explain_dql_in_natural_language`, `list_exceptions`, `reset_grail_budget`
+
+Resource: `ui://execute-dql/execute-dql.html` (DQL Results Viewer)
+
+## Inteligência (SaaS)
+
+`chat_with_davis_copilot`, `list_davis_analyzers`, `execute_davis_analyzer`
+
+## Mutação (`DT_ENABLE_WRITES=true` + `confirm=true`)
+
+`create_dynatrace_notebook`, `send_email`, `send_event`, `send_slack_message`

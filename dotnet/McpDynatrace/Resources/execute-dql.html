@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>DQL Results Viewer</title>
+  <style>
+    :root { color-scheme: dark; font-family: Segoe UI, sans-serif; }
+    body { margin: 1rem; background: #111; color: #eee; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #333; padding: .4rem .6rem; font-size: 12px; }
+    th { background: #1e1e1e; text-align: left; }
+    .meta { color: #9ca3af; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>DQL Results Viewer</h1>
+  <p class="meta">Renderize o JSON retornado por <code>execute_dql</code>. Este resource é um visualizador local do MCP.</p>
+  <pre id="raw"></pre>
+  <table id="grid"></table>
+  <script>
+    window.renderDql = function (payload) {
+      const raw = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
+      document.getElementById("raw").textContent = raw.slice(0, 4000);
+      const data = typeof payload === "string" ? JSON.parse(payload) : payload;
+      const records = data.records || data.result?.records || [];
+      if (!records.length) return;
+      const cols = Object.keys(records[0]);
+      const table = document.getElementById("grid");
+      table.innerHTML = "<thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead>";
+      const body = records.slice(0, 200).map(r => "<tr>" + cols.map(c => "<td>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("");
+      table.innerHTML += "<tbody>" + body + "</tbody>";
+    };
+  </script>
+</body>
+</html>

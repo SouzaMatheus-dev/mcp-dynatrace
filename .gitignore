@@ -1,0 +1,12 @@
+*.log
+.env
+.env.*
+.qodo/
+nupkg/
+**/bin/
+**/obj/
+*.user
+.vs/
+.idea/
+token-cache/
+auth-record.json

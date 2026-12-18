@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "dynatrace-managed": {
+      "command": "mcp-dynatrace",
+      "env": {
+        "DT_ENVIRONMENT": "https://dynatrace.empresa.local",
+        "DT_API_TOKEN": "dt0c01.xxxxx",
+        "DT_ALLOW_HOSTS": "dynatrace.empresa.local",
+        "DT_ENABLE_WRITES": "false"
+      }
+    }
+  }
+}

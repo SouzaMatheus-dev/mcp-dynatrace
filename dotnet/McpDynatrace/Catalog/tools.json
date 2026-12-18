@@ -1,0 +1,20 @@
+[
+  {"name":"chat_with_davis_copilot","area":"copilot","risk":"read","edition":"platform"},
+  {"name":"create_dynatrace_notebook","area":"documents","risk":"write","edition":"platform"},
+  {"name":"execute_davis_analyzer","area":"analyzers","risk":"read","edition":"platform"},
+  {"name":"execute_dql","area":"grail","risk":"read","edition":"platform"},
+  {"name":"explain_dql_in_natural_language","area":"copilot","risk":"read","edition":"platform"},
+  {"name":"find_entity_by_name","area":"entities","risk":"read","edition":"all"},
+  {"name":"generate_dql_from_natural_language","area":"copilot","risk":"read","edition":"platform"},
+  {"name":"get_environment_info","area":"account","risk":"read","edition":"all"},
+  {"name":"get_kubernetes_events","area":"events","risk":"read","edition":"all"},
+  {"name":"list_davis_analyzers","area":"analyzers","risk":"read","edition":"platform"},
+  {"name":"list_exceptions","area":"grail","risk":"read","edition":"platform"},
+  {"name":"list_problems","area":"problems","risk":"read","edition":"all"},
+  {"name":"list_vulnerabilities","area":"security","risk":"read","edition":"all"},
+  {"name":"reset_grail_budget","area":"account","risk":"read","edition":"platform"},
+  {"name":"send_email","area":"email","risk":"write","edition":"platform"},
+  {"name":"send_event","area":"events","risk":"write","edition":"all"},
+  {"name":"send_slack_message","area":"workflows","risk":"write","edition":"platform"},
+  {"name":"verify_dql","area":"grail","risk":"read","edition":"platform"}
+]
