@@ -190,7 +190,7 @@ API Classic no SaaS é derivada: `https://{id}.apps.dynatrace.com` → `https://
 
 ---
 
-## OAuth corporativo (SaaS)
+## OAuth no SaaS
 
 1. Account Management → OAuth clients  
 2. Grant: **Authorization Code + PKCE**  

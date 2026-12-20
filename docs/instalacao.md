@@ -8,7 +8,7 @@ dotnet tool install --global McpDynatrace
 
 Comando: `mcp-dynatrace`
 
-## OAuth corporativo (SaaS)
+## OAuth no SaaS
 
 1. Account Management → OAuth clients
 2. Grant type: Authorization Code + PKCE
