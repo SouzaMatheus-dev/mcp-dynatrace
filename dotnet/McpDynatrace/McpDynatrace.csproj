@@ -9,7 +9,7 @@
     <AssemblyName>McpDynatrace</AssemblyName>
 
     <PackageId>McpDynatrace</PackageId>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Authors>matneves</Authors>
     <Company>SouzaMatheus-dev</Company>
     <Description>Servidor MCP investigador SRE para Dynatrace SaaS Platform/Grail e Managed/Classic. Falhas silenciosas, traces, causa raiz e 42 ferramentas.</Description>
