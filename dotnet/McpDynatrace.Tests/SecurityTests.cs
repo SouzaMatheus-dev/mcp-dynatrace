@@ -49,7 +49,8 @@ public sealed class SecurityTests
     {
         var config = NewConfig(("DT_ENVIRONMENT", "https://managed.empresa.local"), ("DT_API_TOKEN", "dt0c01.x"));
         var client = new DynatraceClient(config, new FakeTokenProvider(), new HostAllowList(config), new StubHandler());
-        var tools = new DynatraceTools(client, new MutationGuard(config), new GrailBudget(config));
+        var budget = new GrailBudget(config);
+        var tools = new DynatraceTools(client, new MutationGuard(config), budget, new GrailQueryService(client, budget));
         await Assert.ThrowsAsync<InvalidOperationException>(() => tools.ExecuteDql("fetch logs"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => tools.ChatWithDavisCopilot("oi"));
     }
@@ -60,7 +61,8 @@ public sealed class SecurityTests
         var handler = new StubHandler { Response = """{"problems":[]}""" };
         var config = NewConfig();
         var client = new DynatraceClient(config, new FakeTokenProvider(), new HostAllowList(config), handler);
-        var tools = new DynatraceTools(client, new MutationGuard(config), new GrailBudget(config));
+        var budget = new GrailBudget(config);
+        var tools = new DynatraceTools(client, new MutationGuard(config), budget, new GrailQueryService(client, budget));
         var json = await tools.ListProblems();
         Assert.Contains("problems", json);
         Assert.Contains("/api/v2/problems", handler.LastRequest!.RequestUri!.ToString());

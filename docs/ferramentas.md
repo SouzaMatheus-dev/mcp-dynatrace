@@ -1,10 +1,16 @@
-# Ferramentas (25) + resource
+# Ferramentas (42) + resource
 
 Catálogo com contexto de uso para o modelo: [README da raiz](../README.md).
 
 ## Observabilidade
 
 `list_problems`, `get_problem_details`, `investigate_problem`, `list_vulnerabilities`, `get_kubernetes_events`, `find_entity_by_name`, `get_entity_by_id`, `get_environment_info`
+
+## Investigação SRE (SaaS)
+
+`analyze_service_health`, `detect_silent_failures`, `analyze_root_cause`, `analyze_service_dependencies`, `analyze_distributed_trace`, `detect_performance_bottlenecks`, `analyze_handled_exceptions`, `analyze_retry_and_fallback`, `analyze_database_performance`, `analyze_infrastructure_health`, `analyze_runtime_health`, `analyze_messaging_health`, `correlate_logs_metrics_traces`, `analyze_deployment_impact`, `detect_observability_gaps`, `analyze_business_outcomes`, `generate_incident_report`
+
+Regra: HTTP 200 não prova saúde. Sem instrumentação, o veredito é `INCONCLUSIVE`.
 
 ## Grail / DQL (SaaS)
 

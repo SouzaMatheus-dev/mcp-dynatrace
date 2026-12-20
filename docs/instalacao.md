@@ -24,7 +24,7 @@ Sem client da empresa, o MCP usa o client público `dt0s12.local-dt-mcp-server` 
 .\scripts\test-local.ps1
 ```
 
-Exercita as 25 ferramentas e o viewer DQL contra HTTP simulado. Não precisa de ambiente Dynatrace nem de OAuth.
+Exercita as 42 ferramentas e o viewer DQL contra HTTP simulado. Não precisa de ambiente Dynatrace nem de OAuth.
 
 ## Limpar cache SSO
 

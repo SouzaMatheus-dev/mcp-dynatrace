@@ -37,6 +37,23 @@ public sealed class LocalFunctionalityTests
         ["send_event"] = "/api/v2/events/ingest",
         ["send_slack_message"] = "/platform/app-engine/app-functions/v1/apps/dynatrace.slack/functions/send-message",
         ["verify_dql"] = "/platform/storage/query/v1/query:verify",
+        ["analyze_business_outcomes"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_database_performance"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_deployment_impact"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_distributed_trace"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_handled_exceptions"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_infrastructure_health"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_messaging_health"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_retry_and_fallback"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_root_cause"] = "/api/v2/problems",
+        ["analyze_runtime_health"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_service_dependencies"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_service_health"] = "/platform/storage/query/v1/query:execute",
+        ["correlate_logs_metrics_traces"] = "/platform/storage/query/v1/query:execute",
+        ["detect_observability_gaps"] = "/platform/storage/query/v1/query:execute",
+        ["detect_performance_bottlenecks"] = "/platform/storage/query/v1/query:execute",
+        ["detect_silent_failures"] = "/platform/storage/query/v1/query:execute",
+        ["generate_incident_report"] = "/platform/storage/query/v1/query:execute",
     };
 
     public static TheoryData<string> AllTools()
@@ -51,7 +68,7 @@ public sealed class LocalFunctionalityTests
     }
 
     [Fact]
-    public void Suite_cobre_as_25_ferramentas() => Assert.Equal(25, ToolCatalog.All.Count);
+    public void Suite_cobre_as_42_ferramentas() => Assert.Equal(42, ToolCatalog.All.Count);
 
     [Fact]
     public void Resource_dql_viewer_carrega_localmente()
@@ -128,8 +145,13 @@ public sealed class LocalFunctionalityTests
         };
         var config = new McpConfig(name => map.TryGetValue(name, out var value) ? value : null);
         var client = new DynatraceClient(config, new FakeTokenProvider(), new HostAllowList(config), handler);
-        var tools = new DynatraceTools(client, new MutationGuard(config), new GrailBudget(config));
-        var method = typeof(DynatraceTools).GetMethods(BindingFlags.Instance | BindingFlags.Public)
+        var budget = new GrailBudget(config);
+        var grail = new GrailQueryService(client, budget);
+        object tools = toolName is not null && typeof(InvestigatorTools).GetMethods(BindingFlags.Instance | BindingFlags.Public)
+            .Any(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name == toolName)
+            ? new InvestigatorTools(client, grail)
+            : new DynatraceTools(client, new MutationGuard(config), budget, grail);
+        var method = tools.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
             .FirstOrDefault(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name == toolName)
             ?? throw new InvalidOperationException($"Ferramenta não encontrada: {toolName}");
         return (tools, method);
@@ -169,6 +191,9 @@ public sealed class LocalFunctionalityTests
         return parameter.Name switch
         {
             "dql" => "fetch logs | limit 1",
+            "traceId" => "abc123trace",
+            "service" => "checkout",
+            "from" => "-1h",
             "name" => "teste-local",
             "content" => """[{"type":"markdown","text":"ok"}]""",
             "to" => "dev@empresa.local",

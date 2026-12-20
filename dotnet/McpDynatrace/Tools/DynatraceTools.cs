@@ -11,12 +11,14 @@ public sealed class DynatraceTools
     private readonly DynatraceClient _client;
     private readonly MutationGuard _writes;
     private readonly GrailBudget _budget;
+    private readonly GrailQueryService _grail;
 
-    public DynatraceTools(DynatraceClient client, MutationGuard writes, GrailBudget budget)
+    public DynatraceTools(DynatraceClient client, MutationGuard writes, GrailBudget budget, GrailQueryService grail)
     {
         _client = client;
         _writes = writes;
         _budget = budget;
+        _grail = grail;
     }
 
     [McpServerTool(Name = "get_environment_info"), Description("Informações do ambiente Dynatrace autenticado.")]
@@ -223,69 +225,11 @@ public sealed class DynatraceTools
     }
 
     [McpServerTool(Name = "verify_dql"), Description("Valida a sintaxe de uma consulta DQL.")]
-    public Task<string> VerifyDql(string dql)
-    {
-        _client.EnsurePlatform("verify_dql");
-        return _client.PlatformPostAsync("/platform/storage/query/v1/query:verify", new { query = dql });
-    }
+    public Task<string> VerifyDql(string dql) => _grail.VerifyAsync(dql);
 
     [McpServerTool(Name = "execute_dql"), Description("Executa DQL no Grail (poll até concluir). Respeita DT_GRAIL_QUERY_BUDGET_GB.")]
-    public async Task<string> ExecuteDql(string dql, int? maxResultRecords = null, int? maxResultBytes = null)
-    {
-        _client.EnsurePlatform("execute_dql");
-        _budget.EnsureAvailable();
-        var body = new
-        {
-            query = dql,
-            maxResultRecords = maxResultRecords ?? _client.Config.MaxResultRecords,
-            maxResultBytes = maxResultBytes ?? _client.Config.MaxResultBytes,
-            requestTimeoutMilliseconds = Math.Max(1000, (_client.Config.TimeoutSeconds - 5) * 1000),
-        };
-        var started = await _client.PlatformPostAsync("/platform/storage/query/v1/query:execute", body);
-        using var doc = JsonDocument.Parse(started);
-        if (doc.RootElement.TryGetProperty("result", out var immediate))
-        {
-            return WrapDql(immediate);
-        }
-
-        if (!doc.RootElement.TryGetProperty("requestToken", out var tokenEl))
-        {
-            return started;
-        }
-
-        var token = tokenEl.GetString();
-        for (var i = 0; i < 30; i++)
-        {
-            await Task.Delay(2000);
-            var polled = await _client.PlatformGetAsync("/platform/storage/query/v1/query:poll", new Dictionary<string, string?>
-            {
-                ["request-token"] = token,
-            });
-            using var poll = JsonDocument.Parse(polled);
-            if (poll.RootElement.TryGetProperty("result", out var result))
-            {
-                return WrapDql(result);
-            }
-
-            var state = poll.RootElement.TryGetProperty("state", out var st) ? st.GetString() : "";
-            if (!string.Equals(state, "RUNNING", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(state, "NOT_STARTED", StringComparison.OrdinalIgnoreCase))
-            {
-                return polled;
-            }
-        }
-
-        try
-        {
-            await _client.PlatformPostAsync("/platform/storage/query/v1/query:cancel", new { requestToken = token });
-        }
-        catch
-        {
-            // best effort
-        }
-
-        throw new TimeoutException("A consulta DQL excedeu o tempo de espera e foi cancelada.");
-    }
+    public Task<string> ExecuteDql(string dql, int? maxResultRecords = null, int? maxResultBytes = null) =>
+        _grail.ExecuteAsync(dql, maxResultRecords, maxResultBytes);
 
     [McpServerTool(Name = "generate_dql_from_natural_language"), Description("Gera DQL a partir de linguagem natural (Davis Copilot).")]
     public Task<string> GenerateDqlFromNaturalLanguage(string text)
@@ -434,28 +378,6 @@ public sealed class DynatraceTools
             channel,
             message,
         });
-    }
-
-    private string WrapDql(JsonElement result)
-    {
-        long scanned = 0;
-        if (result.TryGetProperty("metadata", out var meta)
-            && meta.TryGetProperty("grail", out var grail)
-            && grail.TryGetProperty("scannedBytes", out var bytes)
-            && bytes.TryGetInt64(out scanned))
-        {
-            var warning = _budget.Add(scanned);
-            if (!string.IsNullOrEmpty(warning))
-            {
-                var payload = result.GetRawText().TrimEnd();
-                if (payload.EndsWith('}'))
-                {
-                    return payload[..^1] + $",\"budgetWarning\":{JsonUtil.Serialize(warning)},\"budget\":{JsonUtil.Serialize(_budget.Snapshot())}}}";
-                }
-            }
-        }
-
-        return result.GetRawText();
     }
 
     private static void CollectEntityIds(JsonElement root, List<string> ids)

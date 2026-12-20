@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/SouzaMatheus-dev/mcp-dynatrace?color=blue)](https://github.com/SouzaMatheus-dev/mcp-dynatrace/blob/main/LICENSE)
 
 Servidor MCP (Model Context Protocol) **stdio** para **Dynatrace SaaS Platform/Grail** e **Managed/Classic**.
-Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **25 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
+Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **42 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
 
 | Edição | Como detectar | Autenticação | Grail / DQL / Copilot |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Se o usuário colar este README, o link do GitHub ou o pacote NuGet, configure o
 5. Grave o JSON no arquivo do cliente (seção abaixo).
 6. Peça para **reiniciar** o cliente MCP.
 7. Valide com `get_environment_info`. SaaS: o **navegador abre** o SSO na primeira chamada.
-8. Incidente: **`investigate_problem`** (`problemId` tipo `P-123` ou id interno). Logs sem DQL: `fetch_logs`. DQL livre: `generate_dql_from_natural_language` → `execute_dql`.
+8. Incidente: **`analyze_service_health`** → **`detect_silent_failures`** → **`generate_incident_report`**. Problema Davis: `investigate_problem`. HTTP 200 **não** prova saúde. Sem spans, o MCP deve devolver ponto cego, não “sistema saudável”.
 
 Transport: **stdio**. Logs em **stderr**. Tokens OAuth em `%USERPROFILE%\.config\dynatrace-mcp\token-dt0s12.json` (DPAPI no Windows), nunca em stdout.
 
@@ -210,22 +210,23 @@ Logout: apague `%USERPROFILE%\.config\dynatrace-mcp\`.
 ## Como o agente deve usar as ferramentas
 
 1. `get_environment_info` — confirma edição e auth.  
-2. Problemas: `list_problems` → **`investigate_problem`** (detalhe + entidades + logs no SaaS). `get_problem_details` se só quiser o JSON do problema.  
-3. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`).  
-4. Logs: `fetch_logs` (`query` texto livre, `from` default `-2h`). Não escreva DQL se o atalho servir.  
-5. Métricas: `fetch_metrics` (`metric` ex. `builtin:host.cpu.usage`).  
-6. Padrões de log: `extract_log_patterns`.  
-7. DQL avançado: `generate_dql_from_natural_language` → `verify_dql` → `execute_dql`. Resource visual: `ui://execute-dql/execute-dql.html`.  
-8. Notebook/dashboard existente: `search_documents`.  
-9. Exceções em spans: `list_exceptions`.  
-10. Orçamento Grail estourou: `reset_grail_budget` (só zera o contador da sessão MCP).  
-11. Classic: use `list_problems`, `get_problem_details`, `get_entity_by_id`, `find_entity_by_name`, `list_vulnerabilities`, `get_kubernetes_events`, `fetch_metrics`, `send_event`. O resto de Platform deve falhar com mensagem clara — não invente paridade.
+2. Incidente SaaS: **`analyze_service_health`** → **`detect_silent_failures`** → `analyze_distributed_trace` → **`generate_incident_report`**.  
+3. Problemas: `list_problems` → **`investigate_problem`** / **`analyze_root_cause`**. `get_problem_details` se só quiser o JSON do problema.  
+4. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`).  
+5. Logs: `fetch_logs` (`query` texto livre, `from` default `-2h`). Não escreva DQL se o atalho servir.  
+6. Métricas: `fetch_metrics` (`metric` ex. `builtin:host.cpu.usage`).  
+7. Padrões de log: `extract_log_patterns`.  
+8. DQL avançado: `generate_dql_from_natural_language` → `verify_dql` → `execute_dql`. Resource visual: `ui://execute-dql/execute-dql.html`.  
+9. Notebook/dashboard existente: `search_documents`.  
+10. Exceções em spans: `list_exceptions`.  
+11. Orçamento Grail estourou: `reset_grail_budget` (só zera o contador da sessão MCP).  
+12. Classic: use `list_problems`, `get_problem_details`, `get_entity_by_id`, `find_entity_by_name`, `list_vulnerabilities`, `get_kubernetes_events`, `fetch_metrics`, `send_event`. O resto de Platform deve falhar com mensagem clara — não invente paridade.
 
 Writes: só com flag + `confirm=true`.
 
 ---
 
-## Catálogo (25) + resource
+## Catálogo (42) + resource
 
 ### Observabilidade (todas as edições, salvo nota)
 
@@ -239,6 +240,30 @@ Writes: só com flag + `confirm=true`.
 | `get_kubernetes_events` | Eventos K8s |
 | `find_entity_by_name` | Busca entidade (DQL no SaaS, API v2 no Classic) |
 | `get_entity_by_id` | Entidade por ID |
+
+### Investigação SRE (SaaS)
+
+Regra: ausência de evidência de falha não é evidência de saúde. Cada ferramenta devolve `verdict` (`FAILED`, `DEGRADED`, `OBSERVED_OK`, `INCONCLUSIVE`), consultas DQL, evidências e limitações.
+
+| Tool | Faz |
+|---|---|
+| `analyze_service_health` | Saúde real: HTTP, falhas internas, p95, silent failures |
+| `detect_silent_failures` | Traces com sucesso na raiz e erro/exceção na cadeia |
+| `analyze_root_cause` | Davis + traces + dependências + hipóteses |
+| `analyze_service_dependencies` | Dependências HTTP, banco e mensageria |
+| `analyze_distributed_trace` | Reconstrói a cadeia de um `trace.id` |
+| `detect_performance_bottlenecks` | Gargalos por p95 |
+| `analyze_handled_exceptions` | Exceções capturadas sem falha explícita |
+| `analyze_retry_and_fallback` | Sinais de retry, fallback e circuit breaker |
+| `analyze_database_performance` | Queries e p95 de banco nos spans |
+| `analyze_infrastructure_health` | Host/K8s e eventos |
+| `analyze_runtime_health` | Linguagem/runtime e exceções |
+| `analyze_messaging_health` | Kafka/RabbitMQ nos spans |
+| `correlate_logs_metrics_traces` | Cruza spans, logs e silent failures |
+| `analyze_deployment_impact` | Deploy vs degradação no período |
+| `detect_observability_gaps` | Pontos cegos de instrumentação |
+| `analyze_business_outcomes` | `business.outcome` quando instrumentado |
+| `generate_incident_report` | Relatório consolidado com evidências |
 
 ### Grail / DQL (SaaS)
 
@@ -258,6 +283,7 @@ Resource: `ui://execute-dql/execute-dql.html` — visualizador HTML dos resultad
 
 ## Prompts que o usuário pode colar
 
+- “O serviço checkout está realmente saudável ou só devolve HTTP 200?”
 - “O que quebrou nas últimas 2 horas? Abre o problema mais grave.”
 - “Investiga o P-2301 e resume logs e serviços afetados.”
 - “Logs da API de pagamento contendo timeout, última hora.” (`fetch_logs`)

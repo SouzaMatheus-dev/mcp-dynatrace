@@ -7,4 +7,4 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet restore falhou." }
 dotnet test dotnet/McpDynatrace.Tests/McpDynatrace.Tests.csproj -c Release --no-restore --verbosity minimal
 if ($LASTEXITCODE -ne 0) { throw "Testes locais do Dynatrace falharam." }
 
-Write-Host "OK: 25 ferramentas + resource DQL exercitados localmente contra HTTP simulado (sem SSO)."
+Write-Host "OK: 42 ferramentas + resource DQL exercitados localmente contra HTTP simulado (sem SSO)."

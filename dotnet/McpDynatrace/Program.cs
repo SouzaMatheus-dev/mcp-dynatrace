@@ -19,15 +19,19 @@ builder.Services.AddSingleton<GrailBudget>();
 builder.Services.AddSingleton<ITokenProvider>(sp =>
     TokenProviderFactory.Create(sp.GetRequiredService<McpConfig>(), sp.GetRequiredService<HostAllowList>()));
 builder.Services.AddSingleton<DynatraceClient>();
+builder.Services.AddSingleton<GrailQueryService>();
 builder.Services.AddSingleton<DynatraceTools>();
+builder.Services.AddSingleton<InvestigatorTools>();
 builder.Services
     .AddMcpServer(options =>
     {
         options.ServerInstructions =
-            "Especialista em Dynatrace corporativo. SaaS Platform usa SSO OAuth PKCE; Managed/Classic usa DT_API_TOKEN. " +
+            "Investigador SRE para Dynatrace. SaaS Platform usa SSO OAuth PKCE; Managed/Classic usa DT_API_TOKEN. " +
+            "HTTP 200 não prova saúde. Ausência de evidência de falha não é evidência de saúde. " +
+            "Comece por get_environment_info e, em incidente, analyze_service_health + detect_silent_failures + generate_incident_report. " +
             "Consultas Grail/DQL, Copilot, notebooks e Slack só existem no Platform. " +
             "Mutações exigem DT_ENABLE_WRITES=true e confirm=true. " +
-            "Comece por get_environment_info. Prefira generate_dql_from_natural_language + verify_dql antes de execute_dql.";
+            "Prefira as ferramentas de investigação; use execute_dql só para exploração.";
     })
     .WithStdioServerTransport()
     .WithToolsFromAssembly();

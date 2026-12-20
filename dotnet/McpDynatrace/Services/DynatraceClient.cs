@@ -47,7 +47,7 @@ public sealed class DynatraceClient
         {
             Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds),
         };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.1.3");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.2.0");
     }
 
     public McpConfig Config { get; }
