@@ -41,7 +41,7 @@ Se o usuário colar este README, o link do GitHub ou o pacote NuGet, configure o
 7. Valide com `get_environment_info`. SaaS: o **navegador abre** o SSO na primeira chamada.
 8. Incidente: **`investigate_problem`** (`problemId` tipo `P-123` ou id interno). Logs sem DQL: `fetch_logs`. DQL livre: `generate_dql_from_natural_language` → `execute_dql`.
 
-Transport: **stdio**. Logs em **stderr**. Tokens no DPAPI (`%LOCALAPPDATA%\McpDynatrace\`), nunca em stdout.
+Transport: **stdio**. Logs em **stderr**. Tokens OAuth em `%USERPROFILE%\.config\dynatrace-mcp\token-dt0s12.json` (DPAPI no Windows), nunca em stdout.
 
 ---
 
@@ -182,6 +182,7 @@ Nas tools `create_dynatrace_notebook`, `send_email`, `send_event`, `send_slack_m
 | `DT_MAX_RESULT_BYTES` | não | `4194304` | Teto DQL |
 | `SLACK_CONNECTION_ID` | Slack | `fake-slack-connection-id` | Conexão do app Slack na Platform |
 | `DT_ALLOW_HOSTS` | Managed rec. | `*.dynatrace.com` | Hosts extras, vírgula |
+| `HTTPS_PROXY` / `HTTP_PROXY` | não | proxy do sistema | Proxy HTTP(S) do processo. `NO_PROXY` exclui hosts |
 
 `auto`: platform token se definido; senão API token no Classic; senão client credentials se id+secret; senão OAuth interativo no SaaS; Classic sem token **falha**.
 
@@ -193,14 +194,16 @@ API Classic no SaaS é derivada: `https://{id}.apps.dynatrace.com` → `https://
 
 1. Account Management → OAuth clients  
 2. Grant: **Authorization Code + PKCE**  
-3. Redirect: `http://localhost:<porta>/auth/login` (porta **dinâmica**; o MCP sobe um listener local)  
+3. Redirect: `http://localhost:5344/auth/login` (porta fixa; se 5344 estiver ocupada, o MCP tenta 5345–5353)  
 4. Scopes úteis: `app-engine:apps:run`, `storage:buckets:read`, `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `storage:metrics:read`, `davis-copilot:*`, `davis:analyzers:*`, `document:documents:*`, `email:emails:send` (só se for enviar e-mail)  
 5. `DT_OAUTH_CLIENT_ID` = id do client (`dt0s02...` / `dt0s12...`)  
 6. Secret **só** se o client for confidencial (`DT_OAUTH_CLIENT_SECRET`)
 
 Sem client da empresa, o MCP usa `dt0s12.local-dt-mcp-server` (público, interativo).
 
-Logout: apague `%LOCALAPPDATA%\McpDynatrace\`.
+O `HttpClient` usa o proxy do sistema e as variáveis `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`.
+
+Logout: apague `%USERPROFILE%\.config\dynatrace-mcp\`.
 
 ---
 
@@ -276,7 +279,9 @@ Resource: `ui://execute-dql/execute-dql.html` — visualizador HTML dos resultad
 | Orçamento Grail | `reset_grail_budget` ou suba `DT_GRAIL_QUERY_BUDGET_GB` |
 | Write bloqueada | `DT_ENABLE_WRITES=true` e `confirm=true` |
 | Browser não abre | Conferir PATH; firewall localhost do PKCE |
-| Token velho | Apague `%LOCALAPPDATA%\McpDynatrace\` |
+| `HTTP 400` / `Invalid OAuth2 Request` | Redirect tem de ser `http://localhost:5344/auth/login` (fallback 5345–5353) |
+| Falha de rede no SSO ou na API | Defina `HTTPS_PROXY` e `HTTP_PROXY` no ambiente do processo MCP |
+| Token velho | Apague `%USERPROFILE%\.config\dynatrace-mcp\` |
 | `command not found` | Reinstale a tool e reabra o terminal |
 
 Testes locais (sem SSO): no clone, `.\scripts\test-local.ps1`.

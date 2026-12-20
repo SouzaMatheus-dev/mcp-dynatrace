@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -44,11 +43,11 @@ public sealed class DynatraceClient
         Config = config;
         _tokens = tokens;
         _allowList = allowList;
-        _http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false }, disposeHandler: handler is HttpClientHandler or null)
+        _http = new HttpClient(handler ?? HttpClientFactory.CreateHandler(allowAutoRedirect: false), disposeHandler: handler is null)
         {
             Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds),
         };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.1.3");
     }
 
     public McpConfig Config { get; }

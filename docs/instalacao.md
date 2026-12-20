@@ -12,7 +12,7 @@ Comando: `mcp-dynatrace`
 
 1. Account Management → OAuth clients
 2. Grant type: Authorization Code + PKCE
-3. Redirect: `http://localhost:<porta>/auth/login` (porta dinâmica)
+3. Redirect: `http://localhost:5344/auth/login` (fallback sequencial 5345–5353 se a porta estiver ocupada)
 4. Scopes mínimos: `app-engine:apps:run`, `storage:buckets:read`, `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `davis-copilot:*`, `davis:analyzers:*`, `document:documents:*`
 5. Defina `DT_OAUTH_CLIENT_ID` (e secret só se o client for confidencial)
 
@@ -28,4 +28,4 @@ Exercita as 25 ferramentas e o viewer DQL contra HTTP simulado. Não precisa de 
 
 ## Limpar cache SSO
 
-Apague `%LOCALAPPDATA%\McpDynatrace\`.
+Apague `%USERPROFILE%\.config\dynatrace-mcp\`.

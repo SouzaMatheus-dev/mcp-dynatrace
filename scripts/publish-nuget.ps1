@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$ApiKey,
-    [string]$Version = "0.1.1"
+    [string]$Version = "0.1.3"
 )
 
 $ErrorActionPreference = "Stop"

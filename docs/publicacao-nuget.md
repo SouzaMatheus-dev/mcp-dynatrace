@@ -7,4 +7,6 @@ Comando: `mcp-dynatrace`
 dotnet pack dotnet/McpDynatrace/McpDynatrace.csproj -c Release -o dotnet/nupkg
 ```
 
+Versão atual do pacote: `0.1.3`.
+
 Tags `v*` publicam via Trusted Publisher (`matneves`).

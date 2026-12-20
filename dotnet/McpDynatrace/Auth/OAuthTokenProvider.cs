@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,11 +20,11 @@ public sealed class OAuthTokenProvider : ITokenProvider
         _config = config;
         _allowList = allowList;
         _clientCredentials = clientCredentials;
-        _http = new HttpClient(handler ?? new HttpClientHandler(), disposeHandler: handler is null)
+        _http = new HttpClient(handler ?? HttpClientFactory.CreateHandler(allowAutoRedirect: false), disposeHandler: handler is null)
         {
             Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds),
         };
-        _cache = new ProtectedTokenCache($"{config.EffectiveClientId}@{config.EnvironmentUri.Host}");
+        _cache = new ProtectedTokenCache(config.EffectiveClientId, config.EnvironmentUri.Host);
         Mode = clientCredentials ? "oauth-client-credentials" : "oauth-authorization-code";
     }
 
@@ -100,12 +99,9 @@ public sealed class OAuthTokenProvider : ITokenProvider
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(46));
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         var state = Base64Url(RandomNumberGenerator.GetBytes(24));
-        var port = GetFreePort();
-        var redirect = $"http://localhost:{port}/auth/login";
-
-        using var listener = new HttpListener();
-        listener.Prefixes.Add($"http://localhost:{port}/");
-        listener.Start();
+        using var listener = OAuthCallbackListener.Start(out var port);
+        var redirect = OAuthCallbackListener.RedirectUri(port);
+        Console.Error.WriteLine($"Callback OAuth em {redirect}");
 
         var auth = new UriBuilder(new Uri(sso, "/oauth2/authorize"))
         {
@@ -241,7 +237,14 @@ public sealed class OAuthTokenProvider : ITokenProvider
     private void Store(CachedToken token, IReadOnlyList<string> scopes)
     {
         token.Scope = string.Join(' ', scopes);
-        _cache.Write(token);
+        try
+        {
+            _cache.Write(token);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Falha ao persistir token OAuth: " + ex.Message);
+        }
     }
 
     private static string Base64Url(byte[] data) =>
@@ -265,14 +268,5 @@ public sealed class OAuthTokenProvider : ITokenProvider
         }
 
         return map;
-    }
-
-    private static int GetFreePort()
-    {
-        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }
