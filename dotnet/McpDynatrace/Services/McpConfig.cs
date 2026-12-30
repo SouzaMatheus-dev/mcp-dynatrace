@@ -66,12 +66,36 @@ public sealed class McpConfig
 
     public bool IsPlatform => Edition == DynatraceEdition.SaasPlatform;
 
-    public Uri ClassicApiUri => ClassicEnvironmentUri
-        ?? (IsPlatform
-            ? new Uri(EnvironmentUri.GetLeftPart(UriPartial.Authority)
-                .Replace(".apps.dynatracelabs.com", ".live.dynatracelabs.com", StringComparison.OrdinalIgnoreCase)
-                .Replace(".apps.dynatrace.com", ".live.dynatrace.com", StringComparison.OrdinalIgnoreCase) + "/")
-            : EnvironmentUri);
+    public Uri ClassicApiUri => RewriteAppsToLive(ClassicEnvironmentUri ?? EnvironmentUri);
+
+    public Uri ResolveEndpointUri(string relativePath)
+    {
+        var path = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
+        var baseUri = path.StartsWith("/api/v2/", StringComparison.OrdinalIgnoreCase)
+            ? ClassicApiUri
+            : EnvironmentUri;
+        return new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/" + path.TrimStart('/'));
+    }
+
+    internal static Uri RewriteAppsToLive(Uri uri)
+    {
+        var host = uri.Host;
+        if (host.EndsWith(".apps.dynatracelabs.com", StringComparison.OrdinalIgnoreCase))
+        {
+            host = host[..^".apps.dynatracelabs.com".Length] + ".live.dynatracelabs.com";
+        }
+        else if (host.EndsWith(".apps.dynatrace.com", StringComparison.OrdinalIgnoreCase))
+        {
+            host = host[..^".apps.dynatrace.com".Length] + ".live.dynatrace.com";
+        }
+        else
+        {
+            return uri;
+        }
+
+        var builder = new UriBuilder(uri) { Host = host };
+        return builder.Uri;
+    }
 
     internal DynatraceAuthMode ResolveAuthMode()
     {

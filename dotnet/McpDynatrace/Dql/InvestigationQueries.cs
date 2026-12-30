@@ -253,8 +253,8 @@ internal static class InvestigationQueries
         | limit 40
         """;
 
-    public static string ServiceEntities(string? service, string? from, string? to = null) => $$"""
-        fetch dt.entity.service, {{DqlText.FromClause(from ?? "-24h", to)}}
+    public static string ServiceEntities(string? service, string? from = null, string? to = null) => $$"""
+        fetch dt.entity.service
         {{(string.IsNullOrWhiteSpace(service) ? "" : $"| filter contains(entity.name, \"{DqlText.Escape(service)}\")")}}
         | fields entity.name, entity.type, dt.entity.service
         | limit 50

@@ -186,7 +186,7 @@ Nas tools `create_dynatrace_notebook`, `send_email`, `send_event`, `send_slack_m
 
 `auto`: platform token se definido; senão API token no Classic; senão client credentials se id+secret; senão OAuth interativo no SaaS; Classic sem token **falha**.
 
-API Classic no SaaS é derivada: `https://{id}.apps.dynatrace.com` → `https://{id}.live.dynatrace.com`.
+API Classic no SaaS é derivada: `https://{id}.apps.dynatrace.com` → `https://{id}.live.dynatrace.com`. Rotas `/api/v2/` saem sempre no host `.live`, mesmo se `DT_ENVIRONMENT` ou `DT_CLASSIC_ENVIRONMENT` apontar para `.apps`. Grail, DQL e documentos continuam em `.apps`. Managed e SaaS Classic não mudam de host.
 
 ---
 
@@ -238,7 +238,7 @@ Writes: só com flag + `confirm=true`.
 | `investigate_problem` | Problema + entidades + logs recentes (logs = SaaS) |
 | `list_vulnerabilities` | `securityProblems` |
 | `get_kubernetes_events` | Eventos K8s |
-| `find_entity_by_name` | Busca entidade (DQL no SaaS, API v2 no Classic) |
+| `find_entity_by_name` | Busca entidade pelo nome. No SaaS o DQL lê `dt.entity.*` sem `from`/`to`, porque a topologia é o estado atual |
 | `get_entity_by_id` | Entidade por ID |
 
 ### Investigação SRE (SaaS)
@@ -304,6 +304,8 @@ Resource: `ui://execute-dql/execute-dql.html` — visualizador HTML dos resultad
 | Managed pede `DT_API_TOKEN` | Classic não tem SSO de API |
 | `Host não autorizado` | `DT_ALLOW_HOSTS=dynatrace.empresa.local` |
 | Tool Platform no Classic | Esperado; use Environment API |
+| `HTTP 404` em `/api/v2/` no host `.apps` | Atualize para 0.2.4: a API v2 sai em `.live`. Grail continua em `.apps` |
+| `PARSE_ERROR` em `find_entity_by_name` | Atualize para 0.2.4: `dt.entity.*` não aceita `from`/`to` |
 | Orçamento Grail | `reset_grail_budget` ou suba `DT_GRAIL_QUERY_BUDGET_GB` |
 | Write bloqueada | `DT_ENABLE_WRITES=true` e `confirm=true` |
 | Browser não abre | Conferir PATH; firewall localhost do PKCE |

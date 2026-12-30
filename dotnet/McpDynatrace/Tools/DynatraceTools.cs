@@ -57,7 +57,7 @@ public sealed class DynatraceTools
         if (_client.Config.IsPlatform)
         {
             var dql = $"""
-                fetch dt.entity.*, from:now()-24h
+                fetch dt.entity.*
                 | filter contains(entity.name, "{Escape(name)}")
                 | fieldsAdd entity.type, entity.name
                 | limit 50

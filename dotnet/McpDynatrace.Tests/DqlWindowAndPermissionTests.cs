@@ -32,6 +32,16 @@ public sealed class DqlWindowAndPermissionTests
     }
 
     [Fact]
+    public void Find_entity_e_service_entities_nao_usam_janela()
+    {
+        var entities = InvestigationQueries.ServiceEntities("checkout", "-24h");
+        Assert.StartsWith("fetch dt.entity.service", entities.Trim(), StringComparison.Ordinal);
+        Assert.DoesNotContain("from:", entities, StringComparison.Ordinal);
+        Assert.DoesNotContain("to:", entities, StringComparison.Ordinal);
+        Assert.Contains("checkout", entities, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Coverage_usa_from_clause_parseada()
     {
         var dql = InvestigationQueries.Coverage("checkout", "2026-12-29T10:00:00Z");
