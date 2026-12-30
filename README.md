@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/SouzaMatheus-dev/mcp-dynatrace?color=blue)](https://github.com/SouzaMatheus-dev/mcp-dynatrace/blob/main/LICENSE)
 
 Servidor MCP (Model Context Protocol) **stdio** para **Dynatrace SaaS Platform/Grail** e **Managed/Classic**.
-Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **42 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
+Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **44 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
 
 | Edição | Como detectar | Autenticação | Grail / DQL / Copilot |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Se o usuário colar este README, o link do GitHub ou o pacote NuGet, configure o
 5. Grave o JSON no arquivo do cliente (seção abaixo).
 6. Peça para **reiniciar** o cliente MCP.
 7. Valide com `get_environment_info`. SaaS: o **navegador abre** o SSO na primeira chamada.
-8. Incidente: **`analyze_service_health`** → **`detect_silent_failures`** → **`generate_incident_report`**. Problema Davis: `investigate_problem`. HTTP 200 **não** prova saúde. Sem spans, o MCP deve devolver ponto cego, não “sistema saudável”.
+8. Incidente: **`analyze_incident`**. Dependência: **`analyze_dependency_failures`** (dependência, status HTTP e onset numa chamada). `generate_incident_report` fica para o fechamento. Problema Davis: `investigate_problem`. HTTP 200 **não** prova saúde. Sem spans, o MCP deve devolver ponto cego, não “sistema saudável”.
 
 Transport: **stdio**. Logs em **stderr**. Tokens OAuth em `%USERPROFILE%\.config\dynatrace-mcp\token-dt0s12.json` (DPAPI no Windows), nunca em stdout.
 
@@ -210,10 +210,10 @@ Logout: apague `%USERPROFILE%\.config\dynatrace-mcp\`.
 ## Como o agente deve usar as ferramentas
 
 1. `get_environment_info` — confirma edição e auth.  
-2. Incidente SaaS: **`analyze_service_health`** → **`detect_silent_failures`** → `analyze_distributed_trace` → **`generate_incident_report`**.  
+2. Incidente SaaS: **`analyze_incident`**. Se a suspeita for dependência: **`analyze_dependency_failures`**. Abra `analyze_distributed_trace` só com `sampleTrace`. `generate_incident_report` no fechamento.  
 3. Problemas: `list_problems` → **`investigate_problem`** / **`analyze_root_cause`**. `get_problem_details` se só quiser o JSON do problema.  
 4. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`).  
-5. Logs: `fetch_logs` (`query` texto livre, `from` default `-2h`). Não escreva DQL se o atalho servir.  
+5. Logs: `fetch_logs` (`query` texto livre, `from`/`to` relativos, ISO UTC ou epoch, `dql` só quando o atalho não servir). Não escreva DQL se o atalho servir.  
 6. Métricas: `fetch_metrics` (`metric` ex. `builtin:host.cpu.usage`).  
 7. Padrões de log: `extract_log_patterns`.  
 8. DQL avançado: `generate_dql_from_natural_language` → `verify_dql` → `execute_dql`. Resource visual: `ui://execute-dql/execute-dql.html`.  
@@ -226,7 +226,7 @@ Writes: só com flag + `confirm=true`.
 
 ---
 
-## Catálogo (42) + resource
+## Catálogo (44) + resource
 
 ### Observabilidade (todas as edições, salvo nota)
 
@@ -247,10 +247,12 @@ Regra: ausência de evidência de falha não é evidência de saúde. Cada ferra
 
 | Tool | Faz |
 |---|---|
-| `analyze_service_health` | Saúde real: HTTP, falhas internas, p95, silent failures |
+| `analyze_service_health` | Saúde real: HTTP, falhas internas, p95, silent failures. Sem spans, cai para logs/entidades e marca ponto cego |
 | `detect_silent_failures` | Traces com sucesso na raiz e erro/exceção na cadeia |
 | `analyze_root_cause` | Davis + traces + dependências + hipóteses |
-| `analyze_service_dependencies` | Dependências HTTP, banco e mensageria |
+| `analyze_incident` | Porta única: saúde, silent failures e falhas de dependência |
+| `analyze_dependency_failures` | Dependência, status HTTP, onset, última falha e trace de amostra numa chamada |
+| `analyze_service_dependencies` | Dependências HTTP, banco e mensageria; sem spans, consulta entidades e logs |
 | `analyze_distributed_trace` | Reconstrói a cadeia de um `trace.id` |
 | `detect_performance_bottlenecks` | Gargalos por p95 |
 | `analyze_handled_exceptions` | Exceções capturadas sem falha explícita |

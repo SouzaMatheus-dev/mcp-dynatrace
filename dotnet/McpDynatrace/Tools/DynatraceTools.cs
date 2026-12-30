@@ -94,17 +94,25 @@ public sealed class DynatraceTools
     }
 
     [McpServerTool(Name = "fetch_logs"), Description("Atalho DQL: busca logs no Grail sem escrever a consulta.")]
-    public Task<string> FetchLogs(string? query = null, string? from = "-2h", int? limit = 50)
+    public Task<string> FetchLogs(string? query = null, string? from = "-2h", string? to = null, int? limit = 50, string? dql = null)
     {
         _client.EnsurePlatform("fetch_logs");
-        var filter = string.IsNullOrWhiteSpace(query) ? "" : $"""| filter contains(content, "{Escape(query)}")""";
-        var dql = $"""
-            fetch logs, from:now(){from}
+        if (!string.IsNullOrWhiteSpace(dql))
+        {
+            return ExecuteDql(dql);
+        }
+
+        var filter = string.IsNullOrWhiteSpace(query)
+            ? "| filter isNotNull(content) or isNotNull(MessageTemplate)"
+            : $"""| filter contains(coalesce(content, MessageTemplate), "{Escape(query)}")""";
+        var built = $"""
+            fetch logs, {Dql.DqlText.FromClause(from ?? "-2h", to)}
             {filter}
+            | fieldsAdd texto = coalesce(content, MessageTemplate)
             | sort timestamp desc
             | limit {limit ?? 50}
             """;
-        return ExecuteDql(dql);
+        return ExecuteDql(built);
     }
 
     [McpServerTool(Name = "fetch_metrics"), Description("Consulta métrica (Grail timeseries no SaaS, Metrics API v2 no Classic).")]
@@ -113,7 +121,7 @@ public sealed class DynatraceTools
         if (_client.Config.IsPlatform)
         {
             var dql = $"""
-                timeseries avg({metric}), from:{from}
+                timeseries avg({metric}), {Dql.DqlText.FromClause(from ?? "now-2h")}
                 """;
             return ExecuteDql(dql);
         }
@@ -130,11 +138,11 @@ public sealed class DynatraceTools
     public Task<string> ExtractLogPatterns(string? dql = null, string? from = "-2h", int? limit = 50)
     {
         _client.EnsurePlatform("extract_log_patterns");
-        var summarize = "| summarize count = count(), by:{content}";
+        var summarize = "| summarize count = count(), by:{coalesce(content, MessageTemplate)}";
         var query = string.IsNullOrWhiteSpace(dql)
             ? $"""
-                fetch logs, from:now(){from}
-                | filter isNotNull(content)
+                fetch logs, {Dql.DqlText.FromClause(from ?? "-2h")}
+                | filter isNotNull(content) or isNotNull(MessageTemplate)
                 {summarize}
                 | sort count desc
                 | limit {limit ?? 50}
@@ -168,7 +176,7 @@ public sealed class DynatraceTools
                     ? $"""| filter contains(content, "{Escape(problemId)}")"""
                     : "| filter " + string.Join(" or ", entityIds.Take(5).Select(id => $"""matchesValue(dt.entity.service, "{Escape(id)}") or matchesPhrase(content, "{Escape(id)}")"""));
                 var dql = $"""
-                    fetch logs, from:now(){from}
+                    fetch logs, {Dql.DqlText.FromClause(from ?? "-2h")}
                     {filter}
                     | sort timestamp desc
                     | limit {logLimit ?? 40}
@@ -276,7 +284,7 @@ public sealed class DynatraceTools
     {
         _client.EnsurePlatform("list_exceptions");
         var dql = $"""
-            fetch spans, from:now(){from}
+            fetch spans, {Dql.DqlText.FromClause(from ?? "-2h")}
             | filter isNotNull(span.events)
             | filter span.events[][span_event.name] == "exception"
             | fields timestamp, span.id, trace.id, k8s.cluster.name, k8s.namespace.name, exception.type = span.events[][exception.type], exception.message = span.events[][exception.message]

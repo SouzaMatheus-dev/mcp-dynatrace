@@ -6,8 +6,8 @@ internal static class InvestigationQueries
     private const string FailedExpr = "(request.is_failed == true or transaction.is_failed == true or http.response.status_code >= 500)";
     private const string ExceptionExpr = "iAny(span.events[][span_event.name] == \"exception\")";
 
-    public static string Coverage(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+    public static string Coverage(string? service, string? from, string? to = null) => $$"""
+        fetch spans, {{DqlText.FromClause(from, to)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize
             spans = count(),
@@ -22,7 +22,7 @@ internal static class InvestigationQueries
         """;
 
     public static string ServiceHealth(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter {{RootExpr}}
         | summarize
@@ -41,7 +41,7 @@ internal static class InvestigationQueries
         """;
 
     public static string SilentFailures(string? service, string? from, int limit) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize {
             successRoots = countIf({{RootExpr}} and http.response.status_code >= 200 and http.response.status_code < 400),
@@ -59,7 +59,7 @@ internal static class InvestigationQueries
         """;
 
     public static string SilentFailureIndicators(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize {
             roots = countIf({{RootExpr}}),
@@ -70,15 +70,15 @@ internal static class InvestigationQueries
         """;
 
     public static string TraceSpans(string traceId, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.TraceFilter(traceId)}}
         | fields start_time, duration, trace.id, span.id, span.parent_id, span.kind, service.name, endpoint.name, http.response.status_code, request.is_root_span, request.is_failed, span.events
         | sort start_time asc
         | limit 300
         """;
 
-    public static string Dependencies(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+    public static string Dependencies(string? service, string? from, string? to = null) => $$"""
+        fetch spans, {{DqlText.FromClause(from, to)}}
         {{DqlText.ServiceFilter(service)}}
         | filter span.kind == "client" or isNotNull(server.address) or isNotNull(db.system) or isNotNull(messaging.system)
         | summarize
@@ -91,8 +91,38 @@ internal static class InvestigationQueries
         | limit 50
         """;
 
+    public static string DependencyFailures(string? service, string? dependency, string? from, string? to = null) => $$"""
+        fetch spans, {{DqlText.FromClause(from, to)}}
+        {{DqlText.ServiceFilter(service)}}
+        | filter span.kind == "client" or isNotNull(server.address) or isNotNull(db.system) or isNotNull(messaging.system)
+        | filter {{FailedExpr}} or {{ExceptionExpr}} or http.response.status_code >= 400
+        {{DependencyFilter(dependency)}}
+        | summarize
+            failures = count(),
+            onset = min(start_time),
+            lastSeen = max(start_time),
+            statuses = collectDistinct(http.response.status_code),
+            sampleTrace = takeAny(trace.id)
+          , by: { service.name, server.address, db.system, messaging.system, endpoint.name, http.response.status_code }
+        | sort failures desc
+        | limit 20
+        """;
+
+    private static string DependencyFilter(string? dependency)
+    {
+        if (string.IsNullOrWhiteSpace(dependency))
+        {
+            return string.Empty;
+        }
+
+        var value = DqlText.Escape(dependency.Trim());
+        return $"""
+            | filter contains(toString(server.address), "{value}") or contains(toString(endpoint.name), "{value}") or contains(toString(db.system), "{value}") or contains(toString(messaging.system), "{value}")
+            """;
+    }
+
     public static string Bottlenecks(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize
             calls = count(),
@@ -106,7 +136,7 @@ internal static class InvestigationQueries
         """;
 
     public static string HandledExceptions(string? service, string? from, int limit) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter {{ExceptionExpr}}
         | filter not({{FailedExpr}})
@@ -117,7 +147,7 @@ internal static class InvestigationQueries
         """;
 
     public static string RetryFallback(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter contains(toString(span.name), "retry")
             or contains(toString(endpoint.name), "retry")
@@ -137,7 +167,7 @@ internal static class InvestigationQueries
         """;
 
     public static string Database(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter isNotNull(db.system) or isNotNull(db.query.text) or isNotNull(db.statement)
         | summarize
@@ -151,7 +181,7 @@ internal static class InvestigationQueries
         """;
 
     public static string Infrastructure(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize
             spans = count(),
@@ -163,7 +193,7 @@ internal static class InvestigationQueries
         """;
 
     public static string KubernetesEvents(string? from) => $$"""
-        fetch events, from:now(){{DqlText.Window(from)}}
+        fetch events, {{DqlText.FromClause(from)}}
         | filter contains(toString(event.type), "KUBERNETES") or contains(toString(event.kind), "KUBERNETES")
         | fields timestamp, event.type, event.kind, event.name, k8s.cluster.name, k8s.namespace.name, k8s.pod.name
         | sort timestamp desc
@@ -171,7 +201,7 @@ internal static class InvestigationQueries
         """;
 
     public static string Runtime(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize
             spans = count(),
@@ -183,7 +213,7 @@ internal static class InvestigationQueries
         """;
 
     public static string RuntimeExceptions(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter {{ExceptionExpr}}
         | expand span.events
@@ -194,7 +224,7 @@ internal static class InvestigationQueries
         """;
 
     public static string Messaging(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter isNotNull(messaging.system) or contains(toString(span.name), "kafka") or contains(toString(span.name), "rabbit")
         | summarize
@@ -208,7 +238,7 @@ internal static class InvestigationQueries
         """;
 
     public static string Correlate(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter {{FailedExpr}} or {{ExceptionExpr}}
         | fields start_time, trace.id, span.id, service.name, endpoint.name, http.response.status_code, duration
@@ -216,15 +246,22 @@ internal static class InvestigationQueries
         | limit 30
         """;
 
-    public static string Logs(string? query, string? from) => $$"""
-        fetch logs, from:now(){{DqlText.Window(from)}}
-        {{(string.IsNullOrWhiteSpace(query) ? "" : $"| filter contains(content, \"{DqlText.Escape(query)}\")")}}
+    public static string Logs(string? query, string? from, string? to = null) => $$"""
+        fetch logs, {{DqlText.FromClause(from, to)}}
+        {{(string.IsNullOrWhiteSpace(query) ? "| filter isNotNull(content) or isNotNull(MessageTemplate)" : $"| filter contains(coalesce(content, MessageTemplate), \"{DqlText.Escape(query)}\")")}}
         | sort timestamp desc
         | limit 40
         """;
 
+    public static string ServiceEntities(string? service, string? from, string? to = null) => $$"""
+        fetch dt.entity.service, {{DqlText.FromClause(from ?? "-24h", to)}}
+        {{(string.IsNullOrWhiteSpace(service) ? "" : $"| filter contains(entity.name, \"{DqlText.Escape(service)}\")")}}
+        | fields entity.name, entity.type, dt.entity.service
+        | limit 50
+        """;
+
     public static string Deployments(string? from) => $$"""
-        fetch events, from:now(){{DqlText.Window(from)}}
+        fetch events, {{DqlText.FromClause(from)}}
         | filter contains(toString(event.type), "DEPLOY")
             or contains(toString(event.kind), "DEPLOY")
             or contains(toString(event.name), "deploy")
@@ -235,7 +272,7 @@ internal static class InvestigationQueries
         """;
 
     public static string BusinessOutcomes(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | filter isNotNull(business.outcome) or isNotNull(business.operation) or isNotNull(business.fallback.used)
         | summarize
@@ -247,7 +284,7 @@ internal static class InvestigationQueries
         """;
 
     public static string ObservabilityGaps(string? service, string? from) => $$"""
-        fetch spans, from:now(){{DqlText.Window(from)}}
+        fetch spans, {{DqlText.FromClause(from)}}
         {{DqlText.ServiceFilter(service)}}
         | summarize
             spans = count(),

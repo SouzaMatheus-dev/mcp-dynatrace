@@ -109,14 +109,38 @@ public sealed class DynatraceClient
         payload = SecretRedactor.Redact(payload);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"HTTP {(int)response.StatusCode} {response.ReasonPhrase}: {payload}");
+            throw new InvalidOperationException(
+                $"HTTP {(int)response.StatusCode} {response.ReasonPhrase} em {uri.AbsolutePath}. " +
+                ScopeHint((int)response.StatusCode, uri.AbsolutePath) +
+                payload);
         }
 
         if (payload.Length > Config.MaxResponseBytes)
         {
-            payload = payload[..Config.MaxResponseBytes] + "\n[truncated]";
+            payload = payload[..Config.MaxResponseBytes] +
+                      $"\n[truncated] Exibidos {Config.MaxResponseBytes} bytes. Refine a consulta ou reduza o período.";
         }
 
         return string.IsNullOrWhiteSpace(payload) ? "{\"ok\":true}" : payload;
+    }
+
+    private static string ScopeHint(int status, string path)
+    {
+        if (status is not (401 or 403))
+        {
+            return "";
+        }
+
+        if (path.Contains("/problems", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Escopo provável: environment-api:problems:read. ";
+        }
+
+        if (path.Contains("/query", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Escopo provável: storage:logs:read / storage:spans:read / storage:metrics:read e permissão no bucket Grail. ";
+        }
+
+        return "Confira os escopos do token OAuth/SSO já configurado; o MCP não troca o mecanismo de autenticação. ";
     }
 }

@@ -38,10 +38,12 @@ public sealed class LocalFunctionalityTests
         ["send_slack_message"] = "/platform/app-engine/app-functions/v1/apps/dynatrace.slack/functions/send-message",
         ["verify_dql"] = "/platform/storage/query/v1/query:verify",
         ["analyze_business_outcomes"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_dependency_failures"] = "/platform/storage/query/v1/query:execute",
         ["analyze_database_performance"] = "/platform/storage/query/v1/query:execute",
         ["analyze_deployment_impact"] = "/platform/storage/query/v1/query:execute",
         ["analyze_distributed_trace"] = "/platform/storage/query/v1/query:execute",
         ["analyze_handled_exceptions"] = "/platform/storage/query/v1/query:execute",
+        ["analyze_incident"] = "/platform/storage/query/v1/query:execute",
         ["analyze_infrastructure_health"] = "/platform/storage/query/v1/query:execute",
         ["analyze_messaging_health"] = "/platform/storage/query/v1/query:execute",
         ["analyze_retry_and_fallback"] = "/platform/storage/query/v1/query:execute",
@@ -68,7 +70,7 @@ public sealed class LocalFunctionalityTests
     }
 
     [Fact]
-    public void Suite_cobre_as_42_ferramentas() => Assert.Equal(42, ToolCatalog.All.Count);
+    public void Suite_cobre_as_44_ferramentas() => Assert.Equal(44, ToolCatalog.All.Count);
 
     [Fact]
     public void Resource_dql_viewer_carrega_localmente()
