@@ -47,7 +47,7 @@ public sealed class DynatraceClient
         {
             Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds),
         };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.2.1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("McpDynatrace/0.2.4");
     }
 
     public McpConfig Config { get; }
@@ -67,11 +67,13 @@ public sealed class DynatraceClient
     public Task<string> PlatformPostAsync(string path, object? body, IDictionary<string, string?>? query = null, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Post, new Uri(Config.EnvironmentUri, path.TrimStart('/')), query, body, cancellationToken);
 
+    public Uri ResolveEndpointUri(string relativePath) => Config.ResolveEndpointUri(relativePath);
+
     public Task<string> EnvGetAsync(string path, IDictionary<string, string?>? query = null, CancellationToken cancellationToken = default) =>
-        SendAsync(HttpMethod.Get, new Uri(Config.ClassicApiUri, path.TrimStart('/')), query, body: null, cancellationToken);
+        SendAsync(HttpMethod.Get, ResolveEndpointUri(path), query, body: null, cancellationToken);
 
     public Task<string> EnvPostAsync(string path, object? body, CancellationToken cancellationToken = default) =>
-        SendAsync(HttpMethod.Post, new Uri(Config.ClassicApiUri, path.TrimStart('/')), query: null, body, cancellationToken);
+        SendAsync(HttpMethod.Post, ResolveEndpointUri(path), query: null, body, cancellationToken);
 
     public async Task<string> SendAsync(HttpMethod method, Uri uri, IDictionary<string, string?>? query, object? body, CancellationToken cancellationToken)
     {

@@ -70,6 +70,45 @@ public sealed class SecurityTests
     }
 
     [Fact]
+    public void Api_v2_no_platform_sai_em_live_mesmo_com_classic_apps()
+    {
+        var config = NewConfig(("DT_CLASSIC_ENVIRONMENT", "https://abc12345.apps.dynatrace.com"));
+        var problems = config.ResolveEndpointUri("/api/v2/problems");
+        var grail = config.ResolveEndpointUri("/platform/storage/query/v1/query:execute");
+        Assert.Equal("abc12345.live.dynatrace.com", problems.Host);
+        Assert.Equal("/api/v2/problems", problems.AbsolutePath);
+        Assert.Equal("abc12345.apps.dynatrace.com", grail.Host);
+    }
+
+    [Fact]
+    public async Task Find_entity_by_name_envia_dql_sem_from()
+    {
+        var handler = new StubHandler
+        {
+            Response = """{"result":{"records":[],"metadata":{"grail":{"scannedBytes":1}}},"ok":true}""",
+        };
+        var config = NewConfig();
+        var client = new DynatraceClient(config, new FakeTokenProvider(), new HostAllowList(config), handler);
+        var budget = new GrailBudget(config);
+        var tools = new DynatraceTools(client, new MutationGuard(config), budget, new GrailQueryService(client, budget));
+        await tools.FindEntityByName("checkout");
+        Assert.Contains("fetch dt.entity.*", handler.LastBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("from:", handler.LastBody, StringComparison.Ordinal);
+        Assert.Contains("checkout", handler.LastBody, StringComparison.Ordinal);
+        Assert.Contains(".apps.dynatrace.com", handler.LastRequest!.RequestUri!.Host);
+    }
+
+    [Fact]
+    public void Managed_e_live_nao_trocam_de_host()
+    {
+        var managed = NewConfig(("DT_ENVIRONMENT", "https://managed.empresa.local/e/abc"), ("DT_API_TOKEN", "dt0c01.token"));
+        var live = NewConfig(("DT_ENVIRONMENT", "https://abc12345.live.dynatrace.com"));
+        Assert.Equal("managed.empresa.local", managed.ResolveEndpointUri("/api/v2/problems").Host);
+        Assert.Equal("/e/abc/api/v2/problems", managed.ResolveEndpointUri("/api/v2/problems").AbsolutePath);
+        Assert.Equal("abc12345.live.dynatrace.com", live.ResolveEndpointUri("/api/v2/metrics/query").Host);
+    }
+
+    [Fact]
     public void Grail_budget_blocks_when_exceeded()
     {
         var config = NewConfig(("DT_GRAIL_QUERY_BUDGET_GB", "0.000000001"));

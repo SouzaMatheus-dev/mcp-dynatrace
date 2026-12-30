@@ -7,6 +7,8 @@ internal sealed class StubHandler : HttpMessageHandler
 {
     public HttpRequestMessage? LastRequest { get; private set; }
 
+    public string? LastBody { get; private set; }
+
     public string Response { get; set; } = """{"ok":true}""";
 
     public int Calls { get; private set; }
@@ -17,6 +19,7 @@ internal sealed class StubHandler : HttpMessageHandler
     {
         Calls++;
         LastRequest = request;
+        LastBody = request.Content is null ? null : request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
         Requests.Add((request.Method.Method, request.RequestUri?.ToString() ?? string.Empty));
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
