@@ -28,7 +28,7 @@ builder.Services
         options.ServerInstructions =
             "Investigador SRE para Dynatrace. SaaS Platform usa SSO OAuth PKCE; Managed/Classic usa DT_API_TOKEN. " +
             "HTTP 200 não prova saúde. Ausência de evidência de falha não é evidência de saúde. " +
-            "Comece por get_environment_info e, em incidente, analyze_service_health + detect_silent_failures + generate_incident_report. " +
+            "Comece por get_environment_info e, em incidente, analyze_incident. Use analyze_dependency_failures quando a suspeita for dependência, status HTTP e onset. generate_incident_report fica para o fechamento. " +
             "Consultas Grail/DQL, Copilot, notebooks e Slack só existem no Platform. " +
             "Mutações exigem DT_ENABLE_WRITES=true e confirm=true. " +
             "Prefira as ferramentas de investigação; use execute_dql só para exploração.";

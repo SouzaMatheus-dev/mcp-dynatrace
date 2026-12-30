@@ -108,7 +108,30 @@ public sealed class GrailQueryService
             }
         }
 
-        return result.GetRawText();
+        return AnnotateNotifications(result);
+    }
+
+    internal static string AnnotateNotifications(JsonElement result)
+    {
+        var raw = result.GetRawText();
+        if (!raw.Contains("MISSING_BUCKET_PERMISSIONS", StringComparison.OrdinalIgnoreCase))
+        {
+            return raw;
+        }
+
+        var denied = true;
+        var payload = raw.TrimEnd();
+        if (!payload.EndsWith('}'))
+        {
+            return raw;
+        }
+
+        return payload[..^1] +
+               ",\"permissionDenied\":" + (denied ? "true" : "false") +
+               ",\"blindSpots\":[\"Bucket Grail sem permissão de leitura; ausência de spans/logs não prova saúde.\"]" +
+               ",\"dataSource\":\"grail\"" +
+               ",\"verdict\":\"INCONCLUSIVE\"" +
+               ",\"confidence\":\"low\"}";
     }
 }
 

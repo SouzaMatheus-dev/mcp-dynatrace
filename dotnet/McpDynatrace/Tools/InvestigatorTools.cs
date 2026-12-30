@@ -19,12 +19,18 @@ public sealed class InvestigatorTools
     }
 
     [McpServerTool(Name = "analyze_service_health"), Description("Avalia a saúde real de um serviço: HTTP, falhas internas, latência e cobertura de spans.")]
-    public async Task<string> AnalyzeServiceHealth(string? service = null, string? from = "-1h")
+    public async Task<string> AnalyzeServiceHealth(string? service = null, string? from = "-1h", string? to = null, bool includeQueries = false)
     {
         _client.EnsurePlatform("analyze_service_health");
-        var coverage = await _grail.TryExecuteAsync("coverage", InvestigationQueries.Coverage(service, from));
+        var coverage = await _grail.TryExecuteAsync("coverage", InvestigationQueries.Coverage(service, from, to));
         var health = await _grail.TryExecuteAsync("service_health", InvestigationQueries.ServiceHealth(service, from));
         var silent = await _grail.TryExecuteAsync("silent_failures", InvestigationQueries.SilentFailures(service, from, 20));
+        var layers = new List<QueryOutcome> { coverage, health, silent };
+        if (!coverage.Success || Diagnosis.ReadLong(coverage.Json, "spans") == 0)
+        {
+            layers.Add(await _grail.TryExecuteAsync("logs", InvestigationQueries.Logs(service, from, to)));
+            layers.Add(await _grail.TryExecuteAsync("entities", InvestigationQueries.ServiceEntities(service, from, to)));
+        }
 
         var spans = Diagnosis.ReadLong(coverage.Json, "spans");
         var verdict = Diagnosis.CoverageVerdict(coverage);
@@ -58,10 +64,11 @@ public sealed class InvestigatorTools
                 : "Saúde avaliada por requests, falhas, latência e traces com degradação mascarada.",
             service,
             from,
-            [coverage, health, silent],
+            layers,
             findings,
             actions: ["Se o veredito for DEGRADED, execute detect_silent_failures e analyze_distributed_trace nos trace.id retornados."],
-            limitations: spans == 0 ? ["Instrumentação de traces ausente ou filtro de serviço sem correspondência."] : []);
+            limitations: spans == 0 ? ["Instrumentação de traces ausente ou filtro de serviço sem correspondência. A análise caiu para logs/entidades."] : [],
+            includeQueries: includeQueries);
     }
 
     [McpServerTool(Name = "detect_silent_failures"), Description("Identifica traces com HTTP 2xx/3xx na raiz e falha ou exceção interna na mesma cadeia.")]
@@ -180,24 +187,95 @@ public sealed class InvestigatorTools
         return diagnosis.TrimEnd('}') + $",\"problem\":{problemJson ?? "null"}}}";
     }
 
+    [McpServerTool(Name = "analyze_dependency_failures"), Description("Uma chamada: dependência, status HTTP, onset, última falha e trace de amostra. Use antes de abrir traces ou logs.")]
+    public async Task<string> AnalyzeDependencyFailures(
+        string? service = null,
+        string? dependency = null,
+        string? from = "-1h",
+        string? to = null,
+        bool includeQueries = false)
+    {
+        _client.EnsurePlatform("analyze_dependency_failures");
+        var coverage = await _grail.TryExecuteAsync("coverage", InvestigationQueries.Coverage(service, from, to));
+        var failures = await _grail.TryExecuteAsync("dependency_failures", InvestigationQueries.DependencyFailures(service, dependency, from, to));
+        var layers = new List<QueryOutcome> { coverage, failures };
+        if (!failures.Success || failures.RecordCount == 0)
+        {
+            layers.Add(await _grail.TryExecuteAsync("dependencies", InvestigationQueries.Dependencies(service, from, to)));
+            layers.Add(await _grail.TryExecuteAsync("logs", InvestigationQueries.Logs(dependency ?? service, from, to)));
+        }
+
+        var verdict = failures.RecordCount > 0
+            ? "FAILED"
+            : Diagnosis.CoverageVerdict(coverage);
+        return Diagnosis.Build(
+            "analyze_dependency_failures",
+            verdict,
+            failures.RecordCount > 0 ? "high" : "medium",
+            failures.RecordCount > 0
+                ? $"Há {failures.RecordCount} grupos de falha de dependência com status HTTP e onset."
+                : "Nenhuma falha de dependência observada na janela. Sem spans isso permanece inconclusivo.",
+            service,
+            from,
+            layers,
+            failures.RecordCount > 0
+                ? ["Cada grupo traz dependência, http.response.status_code, onset e sampleTrace."]
+                : ["Sem falha de dependência no recorte atual."],
+            actions: ["Se houver sampleTrace, abra analyze_distributed_trace só nesse id."],
+            limitations: failures.RecordCount == 0
+                ? ["Ausência de falha de dependência não prova saúde do serviço."]
+                : [],
+            includeQueries: includeQueries,
+            includeRecords: false,
+            topFindings: Diagnosis.CompactRecords(failures.Json));
+    }
+
+    [McpServerTool(Name = "analyze_incident"), Description("Porta única do incidente: saúde, falhas silenciosas e falhas de dependência numa resposta compacta.")]
+    public async Task<string> AnalyzeIncident(string? service = null, string? from = "-1h", string? to = null, bool includeQueries = false)
+    {
+        _client.EnsurePlatform("analyze_incident");
+        var health = await AnalyzeServiceHealth(service, from, to, includeQueries);
+        var silent = await DetectSilentFailures(service, from, 10);
+        var deps = await AnalyzeDependencyFailures(service, null, from, to, includeQueries);
+        return JsonUtil.Serialize(new
+        {
+            tool = "analyze_incident",
+            principle = Diagnosis.Principle,
+            service,
+            period = DqlText.Window(from),
+            summary = "Comece por este veredito. Abra analyze_distributed_trace só se sampleTrace vier preenchido.",
+            health = Diagnosis.CompactEnvelope(health),
+            silentFailures = Diagnosis.CompactEnvelope(silent),
+            dependencyFailures = Diagnosis.CompactEnvelope(deps),
+        });
+    }
+
     [McpServerTool(Name = "analyze_service_dependencies"), Description("Mapeia dependências diretas de saída: HTTP, banco e mensageria.")]
-    public async Task<string> AnalyzeServiceDependencies(string? service = null, string? from = "-1h")
+    public async Task<string> AnalyzeServiceDependencies(string? service = null, string? from = "-1h", string? to = null, bool includeQueries = false)
     {
         _client.EnsurePlatform("analyze_service_dependencies");
-        var coverage = await _grail.TryExecuteAsync("coverage", InvestigationQueries.Coverage(service, from));
-        var deps = await _grail.TryExecuteAsync("dependencies", InvestigationQueries.Dependencies(service, from));
+        var coverage = await _grail.TryExecuteAsync("coverage", InvestigationQueries.Coverage(service, from, to));
+        var deps = await _grail.TryExecuteAsync("dependencies", InvestigationQueries.Dependencies(service, from, to));
+        var layers = new List<QueryOutcome> { coverage, deps };
+        if (deps.RecordCount == 0)
+        {
+            layers.Add(await _grail.TryExecuteAsync("entities", InvestigationQueries.ServiceEntities(service, from, to)));
+            layers.Add(await _grail.TryExecuteAsync("logs", InvestigationQueries.Logs(service, from, to)));
+        }
+
         return Diagnosis.Build(
             "analyze_service_dependencies",
             deps.RecordCount == 0 ? Diagnosis.CoverageVerdict(coverage) : "OBSERVED_OK",
             "medium",
             deps.RecordCount == 0
-                ? "Nenhuma dependência de saída foi observada. Pode ser ausência de instrumentação client/db/messaging."
+                ? "Nenhuma dependência de saída foi observada nos spans. A análise caiu para entidades e logs."
                 : $"Foram mapeados {deps.RecordCount} grupos de dependência.",
             service,
             from,
-            [coverage, deps],
+            layers,
             ["Dependências transitivas exigem seguir o trace com analyze_distributed_trace."],
-            limitations: ["O mapa cobre o que o span client/db/messaging registrou, não a topologia teórica."]);
+            limitations: ["O mapa cobre o que o span client/db/messaging registrou, não a topologia teórica."],
+            includeQueries: includeQueries);
     }
 
     [McpServerTool(Name = "analyze_distributed_trace"), Description("Reconstrói a cadeia de spans de um trace.id.")]
@@ -467,12 +545,12 @@ public sealed class InvestigatorTools
     }
 
     [McpServerTool(Name = "generate_incident_report"), Description("Consolida saúde, falhas silenciosas, dependências, gargalos, gaps e causa raiz em um relatório.")]
-    public async Task<string> GenerateIncidentReport(string? service = null, string? problemId = null, string? from = "-2h")
+    public async Task<string> GenerateIncidentReport(string? service = null, string? problemId = null, string? from = "-2h", bool includeQueries = false)
     {
         _client.EnsurePlatform("generate_incident_report");
-        var health = await AnalyzeServiceHealth(service, from);
+        var health = await AnalyzeServiceHealth(service, from, includeQueries: includeQueries);
         var silent = await DetectSilentFailures(service, from, 15);
-        var deps = await AnalyzeServiceDependencies(service, from);
+        var deps = await AnalyzeServiceDependencies(service, from, includeQueries: includeQueries);
         var bottlenecks = await DetectPerformanceBottlenecks(service, from);
         var gaps = await DetectObservabilityGaps(service, from);
         var root = await AnalyzeRootCause(problemId, service, from);
