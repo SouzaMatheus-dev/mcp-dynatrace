@@ -21,12 +21,13 @@ public sealed class LocalFunctionalityTests
         ["extract_log_patterns"] = "/platform/storage/query/v1/query:execute",
         ["fetch_logs"] = "/platform/storage/query/v1/query:execute",
         ["fetch_metrics"] = "/platform/storage/query/v1/query:execute",
-        ["find_entity_by_name"] = "/platform/storage/query/v1/query:execute",
+        ["find_entity_by_name"] = "/api/v2/entities",
         ["generate_dql_from_natural_language"] = "/platform/davis-copilot/v1/skills/nl2dql:generate",
         ["get_entity_by_id"] = "/api/v2/entities/",
         ["get_environment_info"] = "/platform/metadata/v1/environment",
         ["get_kubernetes_events"] = "/api/v2/events",
         ["get_problem_details"] = "/api/v2/problems/",
+        ["get_service_summary"] = "/platform/storage/query/v1/query:execute",
         ["investigate_problem"] = "/api/v2/problems/",
         ["list_davis_analyzers"] = "/platform/davis/analyzers/v1/analyzers",
         ["list_exceptions"] = "/platform/storage/query/v1/query:execute",
@@ -70,7 +71,7 @@ public sealed class LocalFunctionalityTests
     }
 
     [Fact]
-    public void Suite_cobre_as_44_ferramentas() => Assert.Equal(44, ToolCatalog.All.Count);
+    public void Suite_cobre_as_45_ferramentas() => Assert.Equal(45, ToolCatalog.All.Count);
 
     [Fact]
     public void Resource_dql_viewer_carrega_localmente()

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using McpDynatrace.Dql;
 using McpDynatrace.Services;
 using ModelContextProtocol.Server;
 
@@ -24,20 +25,35 @@ public sealed class DynatraceTools
     [McpServerTool(Name = "get_environment_info"), Description("Informações do ambiente Dynatrace autenticado.")]
     public async Task<string> GetEnvironmentInfo()
     {
+        var auth = AuthSnapshot();
         if (_client.Config.IsPlatform)
         {
             try
             {
-                return await _client.PlatformGetAsync("/platform/metadata/v1/environment");
+                var metadata = await _client.PlatformGetAsync("/platform/metadata/v1/environment");
+                return JsonUtil.Serialize(new
+                {
+                    environment = _client.Config.EnvironmentUri.ToString(),
+                    classicApi = _client.Config.ClassicApiUri.ToString(),
+                    edition = _client.Config.Edition.ToString(),
+                    auth = auth.Mode,
+                    grailReady = true,
+                    tokenConfigured = auth.TokenConfigured,
+                    warning = auth.Warning,
+                    metadata = JsonSerializer.Deserialize<object>(metadata),
+                });
             }
             catch (Exception ex)
             {
                 return JsonUtil.Serialize(new
                 {
                     environment = _client.Config.EnvironmentUri.ToString(),
+                    classicApi = _client.Config.ClassicApiUri.ToString(),
                     edition = _client.Config.Edition.ToString(),
-                    auth = _client.Config.ResolveAuthMode().ToString(),
-                    warning = ex.Message,
+                    auth = auth.Mode,
+                    grailReady = false,
+                    tokenConfigured = auth.TokenConfigured,
+                    warning = string.Join(" ", new[] { auth.Warning, ex.Message }.Where(v => !string.IsNullOrWhiteSpace(v))),
                 });
             }
         }
@@ -47,30 +63,30 @@ public sealed class DynatraceTools
             environment = _client.Config.EnvironmentUri.ToString(),
             classicApi = _client.Config.ClassicApiUri.ToString(),
             edition = "ManagedClassic",
-            grail = false,
+            auth = auth.Mode,
+            grailReady = false,
+            tokenConfigured = auth.TokenConfigured,
+            warning = auth.Warning,
         });
     }
 
     [McpServerTool(Name = "find_entity_by_name"), Description("Busca entidades monitoradas pelo nome.")]
-    public Task<string> FindEntityByName(string name, string? entitySelector = null)
+    public async Task<string> FindEntityByName(string name, string? entitySelector = null)
     {
-        if (_client.Config.IsPlatform)
+        var selector = entitySelector ?? $"entityName.contains(\"{Escape(name)}\")";
+        try
         {
-            var dql = $"""
-                fetch dt.entity.*
-                | filter contains(entity.name, "{Escape(name)}")
-                | fieldsAdd entity.type, entity.name
-                | limit 50
-                """;
-            return ExecuteDql(dql);
+            return await _client.EnvGetAsync("/api/v2/entities", new Dictionary<string, string?>
+            {
+                ["entitySelector"] = selector,
+                ["pageSize"] = "50",
+                ["from"] = "now-24h",
+            });
         }
-
-        return _client.EnvGetAsync("/api/v2/entities", new Dictionary<string, string?>
+        catch (Exception ex) when (_client.Config.IsPlatform && IsFallbackStatus(ex))
         {
-            ["entitySelector"] = entitySelector ?? $"type(\"SERVICE\"),entityName.contains(\"{name}\")",
-            ["pageSize"] = "50",
-            ["from"] = "now-24h",
-        });
+            return await ExecuteDql(InvestigationQueries.FindEntities(name));
+        }
     }
 
     [McpServerTool(Name = "get_problem_details"), Description("Obtém detalhes de um problema Davis pelo ID (P-123 ou problemId).")]
@@ -200,14 +216,23 @@ public sealed class DynatraceTools
     }
 
     [McpServerTool(Name = "list_problems"), Description("Lista problemas Davis (Environment API v2).")]
-    public Task<string> ListProblems(string? from = "now-24h", string? to = "now", int? pageSize = 20, string? problemSelector = null) =>
-        _client.EnvGetAsync("/api/v2/problems", new Dictionary<string, string?>
+    public async Task<string> ListProblems(string? from = "now-24h", string? to = "now", int? pageSize = 20, string? problemSelector = null)
+    {
+        try
         {
-            ["from"] = from,
-            ["to"] = to,
-            ["pageSize"] = (pageSize ?? 20).ToString(),
-            ["problemSelector"] = problemSelector,
-        });
+            return await _client.EnvGetAsync("/api/v2/problems", new Dictionary<string, string?>
+            {
+                ["from"] = from,
+                ["to"] = to,
+                ["pageSize"] = (pageSize ?? 20).ToString(),
+                ["problemSelector"] = problemSelector,
+            });
+        }
+        catch (Exception ex) when (_client.Config.IsPlatform && IsFallbackStatus(ex))
+        {
+            return await ExecuteDql(InvestigationQueries.DavisProblems(from));
+        }
+    }
 
     [McpServerTool(Name = "list_vulnerabilities"), Description("Lista vulnerabilidades (securityProblems).")]
     public Task<string> ListVulnerabilities(string? from = "now-30d", int? pageSize = 20, string? securityProblemSelector = null) =>
@@ -430,4 +455,27 @@ public sealed class DynatraceTools
             : value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
 
     private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+    private static bool IsFallbackStatus(Exception ex) =>
+        ex.Message.Contains("HTTP 403", StringComparison.OrdinalIgnoreCase)
+        || ex.Message.Contains("HTTP 404", StringComparison.OrdinalIgnoreCase);
+
+    private (string Mode, bool TokenConfigured, string? Warning) AuthSnapshot()
+    {
+        var mode = _client.Config.ResolveAuthMode().ToString();
+        var tokenConfigured = !string.IsNullOrWhiteSpace(_client.Config.ApiToken)
+            || !string.IsNullOrWhiteSpace(_client.Config.PlatformToken);
+        string? warning = null;
+        if (_client.Config.IsPlatform && !string.IsNullOrWhiteSpace(_client.Config.ApiToken)
+            && _client.Config.ResolveAuthMode() != DynatraceAuthMode.ApiToken)
+        {
+            warning = "DT_API_TOKEN está definido, mas o SaaS autentica por SSO. Token clássico sem leitura de bucket não consulta o Grail. Remova DT_API_TOKEN para usar o SSO com as permissões da sessão.";
+        }
+        else if (_client.Config.IsPlatform && _client.Config.ResolveAuthMode() == DynatraceAuthMode.ApiToken)
+        {
+            warning = "O SaaS está usando DT_API_TOKEN. Se o Grail responder sem permissão de bucket, remova essa variável e autentique pelo SSO.";
+        }
+
+        return (mode, tokenConfigured, warning);
+    }
 }

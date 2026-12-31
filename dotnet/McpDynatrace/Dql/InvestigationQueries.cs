@@ -256,8 +256,46 @@ internal static class InvestigationQueries
     public static string ServiceEntities(string? service, string? from = null, string? to = null) => $$"""
         fetch dt.entity.service
         {{(string.IsNullOrWhiteSpace(service) ? "" : $"| filter contains(entity.name, \"{DqlText.Escape(service)}\")")}}
-        | fields entity.name, entity.type, dt.entity.service
+        | fields id, entity.name, entity.type
         | limit 50
+        """;
+
+    public static string FindEntities(string name) => $$"""
+        fetch dt.entity.service
+        | filter contains(entity.name, "{{DqlText.Escape(name)}}")
+        | fields id, entity.name, entity.type
+        | limit 25
+        | append [
+            fetch dt.entity.host
+            | filter contains(entity.name, "{{DqlText.Escape(name)}}")
+            | fields id, entity.name, entity.type
+            | limit 25
+        ]
+        | append [
+            fetch dt.entity.process_group
+            | filter contains(entity.name, "{{DqlText.Escape(name)}}")
+            | fields id, entity.name, entity.type
+            | limit 25
+        ]
+        """;
+
+    public static string DavisProblems(string? from) => $$"""
+        fetch dt.davis.problems, {{DqlText.FromClause(from ?? "now-24h")}}
+        | filter not(dt.davis.is_duplicate)
+        | fields display_id, event.status, event.category, event.name, event.start, event.end, root_cause_entity_name
+        | sort event.start desc
+        | limit 20
+        """;
+
+    public static string TopExceptions(string? service, string? from) => $$"""
+        fetch spans, {{DqlText.FromClause(from)}}
+        {{DqlText.ServiceFilter(service)}}
+        | filter {{ExceptionExpr}}
+        | expand span.events
+        | filter span.events[span_event.name] == "exception"
+        | summarize occurrences = count(), sampleTrace = takeAny(trace.id), by: { exception.type = span.events[exception.type] }
+        | sort occurrences desc
+        | limit 5
         """;
 
     public static string Deployments(string? from) => $$"""

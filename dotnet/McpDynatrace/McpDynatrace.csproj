@@ -9,10 +9,10 @@
     <AssemblyName>McpDynatrace</AssemblyName>
 
     <PackageId>McpDynatrace</PackageId>
-    <Version>0.2.4</Version>
+    <Version>0.2.5</Version>
     <Authors>matneves</Authors>
     <Company>SouzaMatheus-dev</Company>
-    <Description>Servidor MCP investigador SRE para Dynatrace SaaS Platform/Grail e Managed/Classic. Falhas silenciosas, traces, causa raiz e 44 ferramentas.</Description>
+    <Description>Servidor MCP investigador SRE para Dynatrace SaaS Platform/Grail e Managed/Classic. Falhas silenciosas, traces, causa raiz e 45 ferramentas.</Description>
     <PackageTags>mcp;dynatrace;grail;dql;oauth;sso;nuget;dnx;cursor;gemini</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/SouzaMatheus-dev/mcp-dynatrace</PackageProjectUrl>

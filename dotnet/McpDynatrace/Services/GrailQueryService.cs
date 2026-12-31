@@ -100,7 +100,7 @@ public sealed class GrailQueryService
             var warning = _budget.Add(scanned);
             if (!string.IsNullOrEmpty(warning))
             {
-                var payload = result.GetRawText().TrimEnd();
+                var payload = GrailPayload.Thin(AnnotateNotifications(result)).TrimEnd();
                 if (payload.EndsWith('}'))
                 {
                     return payload[..^1] + $",\"budgetWarning\":{JsonUtil.Serialize(warning)},\"budget\":{JsonUtil.Serialize(_budget.Snapshot())}}}";
@@ -108,7 +108,7 @@ public sealed class GrailQueryService
             }
         }
 
-        return AnnotateNotifications(result);
+        return GrailPayload.Thin(AnnotateNotifications(result));
     }
 
     internal static string AnnotateNotifications(JsonElement result)
