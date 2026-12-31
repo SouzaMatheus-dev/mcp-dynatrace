@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/SouzaMatheus-dev/mcp-dynatrace?color=blue)](https://github.com/SouzaMatheus-dev/mcp-dynatrace/blob/main/LICENSE)
 
 Servidor MCP (Model Context Protocol) **stdio** para **Dynatrace SaaS Platform/Grail** e **Managed/Classic**.
-Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **44 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
+Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Comando: `mcp-dynatrace`. **45 ferramentas** + resource `ui://execute-dql/execute-dql.html`.
 
 | Edição | Como detectar | Autenticação | Grail / DQL / Copilot |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Pacote NuGet: [`McpDynatrace`](https://www.nuget.org/packages/McpDynatrace). Com
 
 Mutações (e-mail, Slack, evento, notebook) **desligadas** por padrão. Exigem `DT_ENABLE_WRITES=true` **e** `confirm=true`.
 Orçamento Grail por sessão: `DT_GRAIL_QUERY_BUDGET_GB` (padrão 1000).
+Respostas Grail saem sem `types`, sem `metadata.grail` e sem campos nulos.
 
 Repositório: https://github.com/SouzaMatheus-dev/mcp-dynatrace
 
@@ -209,10 +210,10 @@ Logout: apague `%USERPROFILE%\.config\dynatrace-mcp\`.
 
 ## Como o agente deve usar as ferramentas
 
-1. `get_environment_info` — confirma edição e auth.  
-2. Incidente SaaS: **`analyze_incident`**. Se a suspeita for dependência: **`analyze_dependency_failures`**. Abra `analyze_distributed_trace` só com `sampleTrace`. `generate_incident_report` no fechamento.  
-3. Problemas: `list_problems` → **`investigate_problem`** / **`analyze_root_cause`**. `get_problem_details` se só quiser o JSON do problema.  
-4. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`).  
+1. `get_environment_info` — confirma edição, auth, `grailReady` e aviso se `DT_API_TOKEN` estiver no SaaS.  
+2. Saúde rápida de um serviço: **`get_service_summary`**. Incidente SaaS: **`analyze_incident`**. Se a suspeita for dependência: **`analyze_dependency_failures`**. Abra `analyze_distributed_trace` só com `sampleTrace`. `generate_incident_report` no fechamento.  
+3. Problemas: `list_problems` → **`investigate_problem`** / **`analyze_root_cause`**. No SaaS, se a API v2 responder 403/404, a lista cai para `fetch dt.davis.problems`. `get_problem_details` se só quiser o JSON do problema.  
+4. Entidade: `find_entity_by_name` ou `get_entity_by_id` (`SERVICE-...`, `HOST-...`). No SaaS a busca tenta `/api/v2/entities`; se a API clássica negar, consulta `dt.entity.service`, `dt.entity.host` e `dt.entity.process_group`.  
 5. Logs: `fetch_logs` (`query` texto livre, `from`/`to` relativos, ISO UTC ou epoch, `dql` só quando o atalho não servir). Não escreva DQL se o atalho servir.  
 6. Métricas: `fetch_metrics` (`metric` ex. `builtin:host.cpu.usage`).  
 7. Padrões de log: `extract_log_patterns`.  
@@ -226,19 +227,19 @@ Writes: só com flag + `confirm=true`.
 
 ---
 
-## Catálogo (44) + resource
+## Catálogo (45) + resource
 
 ### Observabilidade (todas as edições, salvo nota)
 
 | Tool | Faz |
 |---|---|
-| `get_environment_info` | URL, edição, auth |
-| `list_problems` | Problemas Davis (API v2) |
+| `get_environment_info` | URL, edição, auth, `grailReady` e aviso de token |
+| `list_problems` | Problemas Davis (API v2; no SaaS, fallback Grail em 403/404) |
 | `get_problem_details` | Um problema (`P-…` ou id) |
 | `investigate_problem` | Problema + entidades + logs recentes (logs = SaaS) |
 | `list_vulnerabilities` | `securityProblems` |
 | `get_kubernetes_events` | Eventos K8s |
-| `find_entity_by_name` | Busca entidade pelo nome. No SaaS o DQL lê `dt.entity.*` sem `from`/`to`, porque a topologia é o estado atual |
+| `find_entity_by_name` | Busca entidade pelo nome. No SaaS tenta a API v2 e, se ela negar, consulta tabelas `dt.entity.service`, `dt.entity.host` e `dt.entity.process_group` sem `from`/`to` |
 | `get_entity_by_id` | Entidade por ID |
 
 ### Investigação SRE (SaaS)
@@ -247,6 +248,7 @@ Regra: ausência de evidência de falha não é evidência de saúde. Cada ferra
 
 | Tool | Faz |
 |---|---|
+| `get_service_summary` | Uma chamada: requests, falhas, p50/p95, top exceção e problemas Davis ativos |
 | `analyze_service_health` | Saúde real: HTTP, falhas internas, p95, silent failures. Sem spans, cai para logs/entidades e marca ponto cego |
 | `detect_silent_failures` | Traces com sucesso na raiz e erro/exceção na cadeia |
 | `analyze_root_cause` | Davis + traces + dependências + hipóteses |
@@ -305,7 +307,9 @@ Resource: `ui://execute-dql/execute-dql.html` — visualizador HTML dos resultad
 | `Host não autorizado` | `DT_ALLOW_HOSTS=dynatrace.empresa.local` |
 | Tool Platform no Classic | Esperado; use Environment API |
 | `HTTP 404` em `/api/v2/` no host `.apps` | Atualize para 0.2.4: a API v2 sai em `.live`. Grail continua em `.apps` |
-| `PARSE_ERROR` em `find_entity_by_name` | Atualize para 0.2.4: `dt.entity.*` não aceita `from`/`to` |
+| `PARSE_ERROR` em `find_entity_by_name` | Atualize para 0.2.5: a busca usa API v2 ou tabelas `dt.entity.service` / `host` / `process_group`, sem `from`/`to` |
+| `HTTP 403` em `list_problems` no SaaS | Atualize para 0.2.5: a lista cai para `fetch dt.davis.problems` |
+| Resposta Grail enorme | Atualize para 0.2.5: `types`, `metadata.grail` e campos nulos saem da resposta |
 | Orçamento Grail | `reset_grail_budget` ou suba `DT_GRAIL_QUERY_BUDGET_GB` |
 | Write bloqueada | `DT_ENABLE_WRITES=true` e `confirm=true` |
 | Browser não abre | Conferir PATH; firewall localhost do PKCE |

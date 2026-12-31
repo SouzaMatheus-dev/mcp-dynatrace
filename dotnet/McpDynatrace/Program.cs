@@ -36,4 +36,13 @@ builder.Services
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 
-await builder.Build().RunAsync();
+var app = builder.Build();
+var config = app.Services.GetRequiredService<McpConfig>();
+var auth = config.ResolveAuthMode();
+Console.Error.WriteLine($"mcp-dynatrace auth={auth} grail_ready={config.IsPlatform} classic={config.ClassicApiUri.Host}");
+if (config.IsPlatform && !string.IsNullOrWhiteSpace(config.ApiToken) && auth != DynatraceAuthMode.ApiToken)
+{
+    Console.Error.WriteLine("Aviso: DT_API_TOKEN está definido, mas o SaaS usa SSO. Token clássico sem leitura de bucket não consulta o Grail. Remova DT_API_TOKEN para usar o SSO.");
+}
+
+await app.RunAsync();

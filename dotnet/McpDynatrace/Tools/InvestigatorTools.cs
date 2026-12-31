@@ -126,6 +126,13 @@ public sealed class InvestigatorTools
                     ["pageSize"] = "10",
                 });
             }
+            catch (Exception ex) when (ex.Message.Contains("HTTP 403", StringComparison.OrdinalIgnoreCase)
+                || ex.Message.Contains("HTTP 404", StringComparison.OrdinalIgnoreCase))
+            {
+                var fallback = await _grail.TryExecuteAsync("davis_problems", InvestigationQueries.DavisProblems(from));
+                problemJson = fallback.Json;
+                problemError = fallback.Error;
+            }
             catch (Exception ex)
             {
                 problemError = ex.Message;
@@ -228,6 +235,52 @@ public sealed class InvestigatorTools
             includeQueries: includeQueries,
             includeRecords: false,
             topFindings: Diagnosis.CompactRecords(failures.Json));
+    }
+
+    [McpServerTool(Name = "get_service_summary"), Description("Resumo de saúde em uma chamada: vazão, erro, latência, top exceção e problemas Davis.")]
+    public async Task<string> GetServiceSummary(string service, string? from = "-1h")
+    {
+        _client.EnsurePlatform("get_service_summary");
+        var health = await _grail.TryExecuteAsync("service_health", InvestigationQueries.ServiceHealth(service, from), 40);
+        var exceptions = await _grail.TryExecuteAsync("top_exceptions", InvestigationQueries.TopExceptions(service, from), 5);
+        var problems = await _grail.TryExecuteAsync("davis_problems", InvestigationQueries.DavisProblems(from), 20);
+        var requests = SumField(health.Json, "requests");
+        var failed = SumField(health.Json, "failed");
+        var http5xx = SumField(health.Json, "http5xx");
+        var p50 = MaxField(health.Json, "p50");
+        var p95 = MaxField(health.Json, "p95");
+        var topException = FirstRecord(exceptions.Json);
+        var activeProblems = CountActiveProblems(problems.Json);
+        var failureRate = requests > 0 ? Math.Round(100.0 * failed / requests, 2) : 0;
+        var verdict = !health.Success || requests == 0
+            ? "INCONCLUSIVE"
+            : failed > 0 || activeProblems > 0
+                ? "DEGRADED"
+                : "OBSERVED_OK";
+
+        return JsonUtil.Serialize(new
+        {
+            tool = "get_service_summary",
+            service,
+            period = DqlText.Window(from),
+            verdict,
+            principle = Diagnosis.Principle,
+            requests,
+            failed,
+            http5xx,
+            failureRate,
+            p50,
+            p95,
+            topException,
+            davisProblems = activeProblems,
+            limitations = new[]
+            {
+                health.Success ? null : health.Error,
+                exceptions.Success ? null : exceptions.Error,
+                problems.Success ? null : problems.Error,
+                requests == 0 ? "Sem requests no período. Ausência de tráfego não prova saúde." : null,
+            }.Where(v => !string.IsNullOrWhiteSpace(v)),
+        });
     }
 
     [McpServerTool(Name = "analyze_incident"), Description("Porta única do incidente: saúde, falhas silenciosas e falhas de dependência numa resposta compacta.")]
@@ -588,4 +641,90 @@ public sealed class InvestigatorTools
             return json;
         }
     }
+
+    private static long SumField(string? json, string field)
+    {
+        long total = 0;
+        foreach (var record in Records(json))
+        {
+            total += ReadNumber(record, field);
+        }
+
+        return total;
+    }
+
+    private static long MaxField(string? json, string field)
+    {
+        long max = 0;
+        foreach (var record in Records(json))
+        {
+            max = Math.Max(max, ReadNumber(record, field));
+        }
+
+        return max;
+    }
+
+    private static object? FirstRecord(string? json)
+    {
+        var record = Records(json).FirstOrDefault();
+        if (record.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        return new
+        {
+            type = ReadText(record, "exception.type"),
+            occurrences = ReadNumber(record, "occurrences"),
+            sampleTrace = ReadText(record, "sampleTrace"),
+        };
+    }
+
+    private static int CountActiveProblems(string? json) =>
+        Records(json).Count(record =>
+            string.Equals(ReadText(record, "event.status"), "ACTIVE", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(ReadText(record, "event.status")));
+
+    private static IEnumerable<System.Text.Json.JsonElement> Records(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            yield break;
+        }
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("records", out var records) || records.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var record in records.EnumerateArray())
+        {
+            yield return record.Clone();
+        }
+    }
+
+    private static long ReadNumber(System.Text.Json.JsonElement record, string field)
+    {
+        if (!record.TryGetProperty(field, out var value))
+        {
+            return 0;
+        }
+
+        if (value.ValueKind == System.Text.Json.JsonValueKind.Number && value.TryGetInt64(out var n))
+        {
+            return n;
+        }
+
+        return value.ValueKind == System.Text.Json.JsonValueKind.Number && value.TryGetDouble(out var d)
+            ? (long)Math.Round(d)
+            : 0;
+    }
+
+    private static string? ReadText(System.Text.Json.JsonElement record, string field) =>
+        record.TryGetProperty(field, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+            ? value.GetString()
+            : value.ValueKind is System.Text.Json.JsonValueKind.Number or System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
+                ? value.ToString()
+                : null;
 }

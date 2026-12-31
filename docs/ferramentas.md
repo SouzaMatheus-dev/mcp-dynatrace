@@ -1,4 +1,4 @@
-# Ferramentas (44) + resource
+# Ferramentas (45) + resource
 
 Catálogo com contexto de uso para o modelo: [README da raiz](../README.md).
 
@@ -8,7 +8,7 @@ Catálogo com contexto de uso para o modelo: [README da raiz](../README.md).
 
 ## Investigação SRE (SaaS)
 
-`analyze_incident`, `analyze_dependency_failures`, `analyze_service_health`, `detect_silent_failures`, `analyze_root_cause`, `analyze_service_dependencies`, `analyze_distributed_trace`, `detect_performance_bottlenecks`, `analyze_handled_exceptions`, `analyze_retry_and_fallback`, `analyze_database_performance`, `analyze_infrastructure_health`, `analyze_runtime_health`, `analyze_messaging_health`, `correlate_logs_metrics_traces`, `analyze_deployment_impact`, `detect_observability_gaps`, `analyze_business_outcomes`, `generate_incident_report`
+`get_service_summary`, `analyze_incident`, `analyze_dependency_failures`, `analyze_service_health`, `detect_silent_failures`, `analyze_root_cause`, `analyze_service_dependencies`, `analyze_distributed_trace`, `detect_performance_bottlenecks`, `analyze_handled_exceptions`, `analyze_retry_and_fallback`, `analyze_database_performance`, `analyze_infrastructure_health`, `analyze_runtime_health`, `analyze_messaging_health`, `correlate_logs_metrics_traces`, `analyze_deployment_impact`, `detect_observability_gaps`, `analyze_business_outcomes`, `generate_incident_report`
 
 Regra: HTTP 200 não prova saúde. Sem instrumentação, o veredito é `INCONCLUSIVE`.
 

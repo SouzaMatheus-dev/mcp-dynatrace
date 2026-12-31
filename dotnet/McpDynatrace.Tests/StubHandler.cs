@@ -15,15 +15,19 @@ internal sealed class StubHandler : HttpMessageHandler
 
     public List<(string Method, string Url)> Requests { get; } = [];
 
+    public HashSet<string> ForbiddenPathFragments { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls++;
         LastRequest = request;
         LastBody = request.Content is null ? null : request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-        Requests.Add((request.Method.Method, request.RequestUri?.ToString() ?? string.Empty));
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        var url = request.RequestUri?.ToString() ?? string.Empty;
+        Requests.Add((request.Method.Method, url));
+        var forbidden = ForbiddenPathFragments.Any(fragment => url.Contains(fragment, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(new HttpResponseMessage(forbidden ? HttpStatusCode.Forbidden : HttpStatusCode.OK)
         {
-            Content = new StringContent(Response, Encoding.UTF8, "application/json"),
+            Content = new StringContent(forbidden ? """{"error":"forbidden"}""" : Response, Encoding.UTF8, "application/json"),
         });
     }
 }
